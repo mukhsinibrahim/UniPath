@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Courses &amp; Skills | EduPath Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Top Action Toolbar -->
+            <section class="toolbar" aria-label="Course Catalog Controls">
+                <form th:action="@{/admin/courses}" method="get" class="toolbar-search">
+                    <input type="search"
+                           name="q"
+                           class="form-control"
+                           th:value="${searchQuery}"
+                           placeholder="Search by course code or title (e.g. CS201)..."
+                           aria-label="Search courses">
+                    <button type="submit" class="btn btn-secondary">Search</button>
+                    <a th:if="${searchQuery != null and !searchQuery.isEmpty()}"
+                       th:href="@{/admin/courses}"
+                       class="btn btn-secondary">Clear</a>
+                </form>
+
+                <div class="toolbar-actions">
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-drawer-toggle="skillsDrawer"
+                            th:attr="aria-expanded=${showSkillsDrawer}">
+                        Manage Skills (<span th:text="${#lists.size(skills)}">8</span>)
+                    </button>
+                    <button type="button"
+                            class="btn btn-primary"
+                            data-modal-open="courseModal">
+                        + Add Course
+                    </button>
+                </div>
+            </section>
+
+            <!-- Collapsible Manage Skills Quick-Add Drawer -->
+            <section id="skillsDrawer"
+                     class="drawer-panel"
+                     th:classappend="${showSkillsDrawer} ? ' is-open'"
+                     aria-label="Manage Skills">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Skills Taxonomy</h3>
+                        <p class="section-subtitle">Add or remove skills linked across courses, career paths, and opportunities</p>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-drawer-toggle="skillsDrawer">Close</button>
+                </div>
+
+                <form th:action="@{/admin/skills}" th:object="${skillForm}" method="post" class="form-grid" style="margin-bottom: 12px;">
+                    <div class="form-group">
+                        <label for="skillName" class="form-label">Skill Name</label>
+                        <input id="skillName" type="text" th:field="*{name}" class="form-control" placeholder="e.g. Docker, SQL, Cloud Architecture" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="skillCategory" class="form-label">Category</label>
+                        <div style="display: flex; gap: 8px;">
+                            <select id="skillCategory" th:field="*{category}" class="form-control" required>
+                                <option value="Technical">Technical</option>
+                                <option value="Analytical">Analytical</option>
+                                <option value="Soft Skill">Soft Skill</option>
+                            </select>
+                            <button type="submit" class="btn btn-accent">Add Skill</button>
+                        </div>
+                        <span class="field-error" th:if="${#fields.hasErrors('category')}" th:errors="*{category}"></span>
+                    </div>
+                </form>
+
+                <div class="skills-grid" th:if="${!#lists.isEmpty(skills)}">
+                    <div class="skill-chip-card" th:each="skill : ${skills}">
+                        <div class="skill-chip-meta">
+                            <span class="skill-chip-name" th:text="${skill.name}">Java</span>
+                            <span class="skill-chip-sub">
+                                <span th:text="${skill.category}">Technical</span> &bull;
+                                <span th:text="${skill.usageCount + ' linked'}">3 linked</span>
+                            </span>
+                        </div>
+                        <form th:action="@{/admin/skills/{id}/delete(id=${skill.id})}" method="post" class="inline-form">
+                            <button type="submit"
+                                    class="btn btn-danger-soft btn-sm"
+                                    title="Delete skill">Delete</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Course Catalog Data Table -->
+            <section class="card">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Course Catalog</h3>
+                        <p class="section-subtitle">Normalized courses with prerequisite chains and mapped competency skills</p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(courses) + ' Courses'}">6 Courses</span>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(courses)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Course Title</th>
+                            <th>Credits</th>
+                            <th>Semester</th>
+                            <th>Category</th>
+                            <th>Prerequisites</th>
+                            <th>Skills</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="c : ${courses}">
+                            <td style="font-weight: 700; white-space: nowrap;" th:text="${c.code}">CS201</td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${c.title}">Data Structures</div>
+                                <div class="section-subtitle" th:if="${c.description != null and !c.description.isEmpty()}" th:text="${c.description}">Description</div>
+                            </td>
+                            <td th:text="${c.credits}">4</td>
+                            <td style="white-space: nowrap;" th:text="${c.semesterOffered}">Semester 2</td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${c.category == 'Core'} ? ' badge-role' : ' badge-career'"
+                                      th:text="${c.category}">Core</span>
+                            </td>
+                            <td>
+                                <div class="pill-group" th:if="${!#lists.isEmpty(c.prerequisiteCodes)}">
+                                    <span class="pill pill-prereq" th:each="p : ${c.prerequisiteCodes}" th:text="${p}">CS101</span>
+                                </div>
+                                <span class="section-subtitle" th:if="${#lists.isEmpty(c.prerequisiteCodes)}">None</span>
+                            </td>
+                            <td>
+                                <div class="pill-group" th:if="${!#lists.isEmpty(c.skillNames)}">
+                                    <span class="pill pill-skill" th:each="s : ${c.skillNames}" th:text="${s}">Java</span>
+                                </div>
+                                <span class="section-subtitle" th:if="${#lists.isEmpty(c.skillNames)}">None</span>
+                            </td>
+                            <td>
+                                <div class="table-actions">
+                                    <a th:href="@{/admin/courses(editId=${c.id})}" class="btn btn-secondary btn-sm">Edit</a>
+                                    <form th:action="@{/admin/courses/{id}/delete(id=${c.id})}" method="post" class="inline-form">
+                                        <button type="submit"
+                                                class="btn btn-danger-soft btn-sm"
+                                                onclick="return confirm('Delete this course?');">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(courses)}">
+                    No courses match your search criteria. Click <strong>+ Add Course</strong> to create one.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Add / Edit Course Modal -->
+<div id="courseModal"
+     class="modal-overlay"
+     th:classappend="${showCourseModal} ? ' is-open'"
+     th:attr="aria-hidden=${!showCourseModal}"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="courseModalTitle">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 id="courseModalTitle" class="modal-title" th:text="${editMode} ? 'Edit Course' : 'Add New Course'">Add New Course</h3>
+            <button type="button" class="modal-close" data-modal-close="courseModal" aria-label="Close">&times;</button>
+        </div>
+
+        <form class="modal-form"
+              th:action="${editMode} ? @{/admin/courses/{id}(id=${courseForm.id})} : @{/admin/courses}"
+              th:object="${courseForm}"
+              method="post">
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="courseCode" class="form-label">Course Code</label>
+                        <input id="courseCode" type="text" th:field="*{code}" class="form-control" placeholder="e.g. CS201" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('code')}" th:errors="*{code}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="courseCredits" class="form-label">Credits</label>
+                        <input id="courseCredits" type="number" min="1" th:field="*{credits}" class="form-control" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('credits')}" th:errors="*{credits}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="courseTitle" class="form-label">Course Title</label>
+                        <input id="courseTitle" type="text" th:field="*{title}" class="form-control" placeholder="e.g. Data Structures and Algorithms" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="courseSemester" class="form-label">Semester Offered</label>
+                        <select id="courseSemester" th:field="*{semesterOffered}" class="form-control" required>
+                            <option value="Semester 1">Semester 1</option>
+                            <option value="Semester 2">Semester 2</option>
+                            <option value="Both">Both</option>
+                        </select>
+                        <span class="field-error" th:if="${#fields.hasErrors('semesterOffered')}" th:errors="*{semesterOffered}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="courseCategory" class="form-label">Category</label>
+                        <select id="courseCategory" th:field="*{category}" class="form-control" required>
+                            <option value="Core">Core</option>
+                            <option value="Elective">Elective</option>
+                        </select>
+                        <span class="field-error" th:if="${#fields.hasErrors('category')}" th:errors="*{category}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="courseDesc" class="form-label">Description</label>
+                        <textarea id="courseDesc" th:field="*{description}" class="form-control" placeholder="Course learning outcomes and syllabus summary..."></textarea>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <span class="form-label">Prerequisites</span>
+                        <div class="checkbox-grid" th:if="${!#lists.isEmpty(allCourses)}">
+                            <label class="checkbox-item"
+                                   th:each="candidate : ${allCourses}"
+                                   th:if="${!editMode or candidate.id != courseForm.id}">
+                                <input type="checkbox"
+                                       th:field="*{prerequisiteIds}"
+                                       th:value="${candidate.id}">
+                                <span th:text="${candidate.code + ' — ' + candidate.title}">CS101 — Intro</span>
+                            </label>
+                        </div>
+                        <span class="section-subtitle" th:if="${#lists.isEmpty(allCourses)}">No existing courses available as prerequisites.</span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <span class="form-label">Associated Skills</span>
+                        <div class="checkbox-grid" th:if="${!#lists.isEmpty(skills)}">
+                            <label class="checkbox-item" th:each="skill : ${skills}">
+                                <input type="checkbox"
+                                       th:field="*{skillIds}"
+                                       th:value="${skill.id}">
+                                <span th:text="${skill.name + ' (' + skill.category + ')'}">Java (Technical)</span>
+                            </label>
+                        </div>
+                        <span class="section-subtitle" th:if="${#lists.isEmpty(skills)}">Add skills in Manage Skills first.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <a th:if="${editMode}" th:href="@{/admin/courses}" class="btn btn-secondary">Cancel</a>
+                <button th:unless="${editMode}" type="button" class="btn btn-secondary" data-modal-close="courseModal">Cancel</button>
+                <button type="submit" class="btn btn-primary" th:text="${editMode} ? 'Save Changes' : 'Create Course'">Create Course</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

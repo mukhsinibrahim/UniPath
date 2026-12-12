@@ -115,28 +115,41 @@
                 </svg>
                 <span>Dashboard</span>
             </a>
-            <a href="#courses" class="nav-link" title="Coming in Milestone 2">
+            <a th:href="@{/admin/courses}"
+               class="nav-link"
+               th:classappend="${activePage == 'courses'} ? ' active'">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
                 </svg>
-                <span>Courses</span>
-                <span class="nav-link-soon">M2</span>
+                <span>Courses &amp; Skills</span>
             </a>
-            <a href="#career-paths" class="nav-link" title="Coming in Milestone 2">
+            <a th:href="@{/admin/careers}"
+               class="nav-link"
+               th:classappend="${activePage == 'careers'} ? ' active'">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
                 </svg>
                 <span>Career Paths</span>
-                <span class="nav-link-soon">M2</span>
             </a>
-            <a href="#users-directory" class="nav-link">
+            <a th:href="@{/admin/opportunities}"
+               class="nav-link"
+               th:classappend="${activePage == 'opportunities'} ? ' active'">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                </svg>
+                <span>Opportunities</span>
+            </a>
+            <a th:href="@{/admin/users}"
+               class="nav-link"
+               th:classappend="${activePage == 'users'} ? ' active'">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="9" cy="7" r="4"></circle>
                     <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                     <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                 </svg>
-                <span>Users/Advisors</span>
+                <span>Users &amp; Advisors</span>
             </a>
         </th:block>
     </nav>
