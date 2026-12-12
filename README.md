@@ -56,9 +56,9 @@ Ensure the following tools are installed and running before starting the applica
 
 ---
 
-## Demo Credentials
+## Demo Credentials & Seeded Data
 
-On startup, `DataSeeder` automatically creates three demo accounts if they do not already exist:
+On startup, `DataSeeder` automatically creates three demo accounts if they do not already exist (assigning `Dr. Sarah Jenkins` as the default advisor for `Alex Rivera`), and seeds sample Computer Science catalog data when the `courses` and `career_paths` tables are empty:
 
 | Role | Email | Password | Dashboard Route | Details |
 | :--- | :--- | :--- | :--- | :--- |
@@ -66,12 +66,41 @@ On startup, `DataSeeder` automatically creates three demo accounts if they do no
 | **Advisor** | `advisor@portal.edu` | `advisor123` | `/advisor/dashboard` | Department: Computer Science |
 | **Student** | `student@portal.edu` | `student123` | `/student/dashboard` | Reg No: `CS-2026-001` • BSc Computer Science (Year 2) |
 
+**Seeded Academic & Career Catalog:**
+- **8 Skills:** Java, Spring Boot, MySQL, Data Structures, Networking, Cybersecurity, Python, UI/UX Design.
+- **6 Courses:** `CS101` → `CS201` / `CS205` / `CS210` → `CS301` & `CS320` with prerequisite chains and mapped skills.
+- **3 Career Paths:** Backend Software Engineer, Data Analyst, and Cybersecurity Specialist.
+- **3 Opportunities:** 2 Internships and 1 Research/Capstone Project.
+
+---
+
+## Implemented Features (Milestones 1 & 2)
+
+- **Role-Based Authentication & Security:** Form login, BCrypt password hashing, student self-registration, route-level access control, and `@EnableMethodSecurity` with `@PreAuthorize("hasRole('ADMIN')")` protecting all Admin services and controllers.
+- **DTO-Driven Admin Management Screens:**
+  - `/admin/dashboard` — Live KPI cards (Students, Advisors, Courses, Career Paths), quick actions, and account directory.
+  - `/admin/courses` — Course catalog CRUD with search, duplicate-code/self-prerequisite/cycle validation, and a collapsible **Manage Skills** drawer with safe in-use deletion checks.
+  - `/admin/careers` — Career Path CRUD with demand levels, salary benchmarks, required skills, and recommended courses.
+  - `/admin/opportunities` — Internship, Project, and Research opportunity CRUD with deadlines and required skill tags.
+  - `/admin/users` — Tabbed **Advisors** (create advisor accounts with `ROLE_ADVISOR` enforced server-side) and **Students** (inline advisor assignment) management.
+
+---
+
+## Running Automated Tests
+
+Run the full integration test suite (uses H2 in MySQL compatibility mode):
+
+```powershell
+cd academic-advising-planner
+.\mvnw.cmd test
+```
+
 ---
 
 ## Development Roadmap (Milestones)
 
 - [x] Milestone 1: Role-Based Authentication, MySQL Setup & Workday-Style Base UI
-- [ ] Milestone 2: Admin Management (Courses, Prerequisites, Career Paths, Advisors)
+- [x] Milestone 2: Admin Management (Courses, Prerequisites, Career Paths, Opportunities, Advisors)
 - [ ] Milestone 3: Student Interactive Degree Planner & GPA Tracker
 - [ ] Milestone 4: Career Path Explorer & Advising Appointments
 - [ ] Milestone 5: Final Polish & Cloud Deployment
