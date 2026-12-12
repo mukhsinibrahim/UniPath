@@ -4,9 +4,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
@@ -46,6 +49,11 @@ public class User {
     // Advisor-specific field
     @Column(nullable = true)
     private String department;
+
+    // Optional advisor assignment for students
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_advisor_id", nullable = true)
+    private User assignedAdvisor;
 
     public User() {
     }
@@ -127,5 +135,13 @@ public class User {
 
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    public User getAssignedAdvisor() {
+        return assignedAdvisor;
+    }
+
+    public void setAssignedAdvisor(User assignedAdvisor) {
+        this.assignedAdvisor = assignedAdvisor;
     }
 }

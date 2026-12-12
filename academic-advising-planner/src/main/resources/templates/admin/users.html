@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Users &amp; Advisors | EduPath Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Tabs & Primary Action -->
+            <section class="toolbar" aria-label="Users and Advisors Tabs">
+                <div class="tabs-bar" style="border-bottom: none; padding-bottom: 0;">
+                    <button type="button"
+                            class="tab-button"
+                            th:classappend="${activeTab == 'advisors'} ? ' active'"
+                            data-tab-btn="advisors">
+                        Advisors (<span th:text="${#lists.size(advisors)}">1</span>)
+                    </button>
+                    <button type="button"
+                            class="tab-button"
+                            th:classappend="${activeTab == 'students'} ? ' active'"
+                            data-tab-btn="students">
+                        Students (<span th:text="${#lists.size(students)}">1</span>)
+                    </button>
+                </div>
+
+                <div class="toolbar-actions">
+                    <button type="button" class="btn btn-primary" data-modal-open="advisorModal">+ Add Advisor</button>
+                </div>
+            </section>
+
+            <!-- Advisors Tab Panel -->
+            <section class="card tab-panel"
+                     th:classappend="${activeTab == 'advisors'} ? ' active'"
+                     data-tab-panel="advisors">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Faculty Advisors</h3>
+                        <p class="section-subtitle">Manage academic advisor accounts and monitor advisee cohort loads</p>
+                    </div>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(advisors)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Full Name</th>
+                            <th>Email</th>
+                            <th>Department</th>
+                            <th>Assigned Students</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="adv : ${advisors}">
+                            <td style="font-weight: 600;" th:text="${adv.fullName}">Dr. Sarah Jenkins</td>
+                            <td th:text="${adv.email}">advisor@portal.edu</td>
+                            <td th:text="${adv.department != null ? adv.department : 'Computer Science'}">Computer Science</td>
+                            <td>
+                                <span class="badge badge-role" th:text="${adv.assignedStudentCount + ' Students'}">1 Students</span>
+                            </td>
+                            <td><span class="badge badge-approved">Active</span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="empty-state" th:if="${#lists.isEmpty(advisors)}">
+                    No advisors registered yet. Click <strong>+ Add Advisor</strong> to create an advisor account.
+                </div>
+            </section>
+
+            <!-- Students Tab Panel -->
+            <section class="card tab-panel"
+                     th:classappend="${activeTab == 'students'} ? ' active'"
+                     data-tab-panel="students">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Student Directory &amp; Advisor Assignment</h3>
+                        <p class="section-subtitle">Assign each student to an academic advisor for degree plan review</p>
+                    </div>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(students)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Reg No</th>
+                            <th>Program</th>
+                            <th>Year</th>
+                            <th>Current Advisor</th>
+                            <th>Assign Advisor</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="stu : ${students}">
+                            <td>
+                                <div style="font-weight: 600;" th:text="${stu.fullName}">Alex Rivera</div>
+                                <div class="section-subtitle" th:text="${stu.email}">student@portal.edu</div>
+                            </td>
+                            <td style="font-weight: 600; white-space: nowrap;" th:text="${stu.registrationNumber != null ? stu.registrationNumber : 'Pending'}">CS-2026-001</td>
+                            <td th:text="${stu.program != null ? stu.program : 'BSc Computer Science'}">BSc Computer Science</td>
+                            <td th:text="${stu.currentYear != null ? 'Year ' + stu.currentYear : '—'}">Year 2</td>
+                            <td>
+                                <span th:if="${stu.assignedAdvisorName != null}" class="badge badge-approved" th:text="${stu.assignedAdvisorName}">Dr. Sarah Jenkins</span>
+                                <span th:if="${stu.assignedAdvisorName == null}" class="badge badge-pending">Unassigned</span>
+                            </td>
+                            <td>
+                                <form th:action="@{/admin/users/students/{id}/assign-advisor(id=${stu.id})}"
+                                      method="post"
+                                      class="inline-assign-form">
+                                    <select name="advisorId" class="form-control" aria-label="Select advisor">
+                                        <option value="">-- Select Advisor --</option>
+                                        <option th:each="adv : ${advisors}"
+                                                th:value="${adv.id}"
+                                                th:selected="${stu.assignedAdvisorId != null and stu.assignedAdvisorId == adv.id}"
+                                                th:text="${adv.fullName + ' (' + adv.department + ')'}">
+                                            Dr. Sarah Jenkins
+                                        </option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm">Assign</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="empty-state" th:if="${#lists.isEmpty(students)}">
+                    No student accounts registered yet.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Add Advisor Modal -->
+<div id="advisorModal"
+     class="modal-overlay"
+     th:classappend="${showAdvisorModal} ? ' is-open'"
+     th:attr="aria-hidden=${!showAdvisorModal}"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="advisorModalTitle">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 id="advisorModalTitle" class="modal-title">Add New Advisor</h3>
+            <button type="button" class="modal-close" data-modal-close="advisorModal" aria-label="Close">&times;</button>
+        </div>
+
+        <form class="modal-form" th:action="@{/admin/users/advisors}" th:object="${advisorForm}" method="post">
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group form-group-full">
+                        <label for="advisorName" class="form-label">Full Name</label>
+                        <input id="advisorName" type="text" th:field="*{fullName}" class="form-control" placeholder="e.g. Dr. Marcus Vance" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="advisorEmail" class="form-label">University Email</label>
+                        <input id="advisorEmail" type="email" th:field="*{email}" class="form-control" placeholder="e.g. m.vance@portal.edu" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="advisorDept" class="form-label">Department</label>
+                        <input id="advisorDept" type="text" th:field="*{department}" class="form-control" placeholder="e.g. Computer Science" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('department')}" th:errors="*{department}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="advisorPass" class="form-label">Temporary Password</label>
+                        <input id="advisorPass" type="password" th:field="*{temporaryPassword}" class="form-control" placeholder="Minimum 6 characters" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('temporaryPassword')}" th:errors="*{temporaryPassword}"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-modal-close="advisorModal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create Advisor Account</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

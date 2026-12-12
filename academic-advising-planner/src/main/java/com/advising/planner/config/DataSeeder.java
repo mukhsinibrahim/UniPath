@@ -1,31 +1,61 @@
 package com.advising.planner.config;
 
+import com.advising.planner.model.CareerPath;
+import com.advising.planner.model.Course;
+import com.advising.planner.model.Opportunity;
+import com.advising.planner.model.OpportunityType;
 import com.advising.planner.model.Role;
+import com.advising.planner.model.Skill;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.CareerPathRepository;
+import com.advising.planner.repository.CourseRepository;
+import com.advising.planner.repository.OpportunityRepository;
+import com.advising.planner.repository.SkillRepository;
 import com.advising.planner.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.Set;
 
 /**
- * Seeds default demo accounts on application startup if they do not already exist.
+ * Seeds default demo accounts and sample Computer Science catalog data on application startup.
+ * Uses repositories directly because CommandLineRunner executes outside an authenticated security context.
  */
 @Component
 public class DataSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
+    private final SkillRepository skillRepository;
+    private final CourseRepository courseRepository;
+    private final CareerPathRepository careerPathRepository;
+    private final OpportunityRepository opportunityRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public DataSeeder(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public DataSeeder(
+            UserRepository userRepository,
+            SkillRepository skillRepository,
+            CourseRepository courseRepository,
+            CareerPathRepository careerPathRepository,
+            OpportunityRepository opportunityRepository,
+            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.skillRepository = skillRepository;
+        this.courseRepository = courseRepository;
+        this.careerPathRepository = careerPathRepository;
+        this.opportunityRepository = opportunityRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     @Override
+    @Transactional
     public void run(String... args) {
         seedAdmin();
-        seedAdvisor();
-        seedStudent();
+        User defaultAdvisor = seedAdvisor();
+        seedStudent(defaultAdvisor);
+        seedAcademicAndCareerCatalog();
     }
 
     private void seedAdmin() {
@@ -41,9 +71,9 @@ public class DataSeeder implements CommandLineRunner {
         }
     }
 
-    private void seedAdvisor() {
+    private User seedAdvisor() {
         String email = "advisor@portal.edu";
-        if (!userRepository.existsByEmail(email)) {
+        return userRepository.findByEmail(email).orElseGet(() -> {
             User advisor = new User(
                     "Dr. Sarah Jenkins",
                     email,
@@ -51,23 +81,186 @@ public class DataSeeder implements CommandLineRunner {
                     Role.ADVISOR
             );
             advisor.setDepartment("Computer Science");
-            userRepository.save(advisor);
-        }
+            return userRepository.save(advisor);
+        });
     }
 
-    private void seedStudent() {
+    private void seedStudent(User defaultAdvisor) {
         String email = "student@portal.edu";
-        if (!userRepository.existsByEmail(email)) {
-            User student = new User(
+        User student = userRepository.findByEmail(email).orElseGet(() -> {
+            User created = new User(
                     "Alex Rivera",
                     email,
                     passwordEncoder.encode("student123"),
                     Role.STUDENT
             );
-            student.setRegistrationNumber("CS-2026-001");
-            student.setProgram("BSc Computer Science");
-            student.setCurrentYear(2);
+            created.setRegistrationNumber("CS-2026-001");
+            created.setProgram("BSc Computer Science");
+            created.setCurrentYear(2);
+            created.setAssignedAdvisor(defaultAdvisor);
+            return userRepository.save(created);
+        });
+
+        if (student.getAssignedAdvisor() == null && defaultAdvisor != null) {
+            student.setAssignedAdvisor(defaultAdvisor);
             userRepository.save(student);
         }
+    }
+
+    private void seedAcademicAndCareerCatalog() {
+        if (courseRepository.count() == 0 && careerPathRepository.count() == 0) {
+            Skill java = findOrCreateSkill("Java", "Technical");
+            Skill springBoot = findOrCreateSkill("Spring Boot", "Technical");
+            Skill mysql = findOrCreateSkill("MySQL", "Technical");
+            Skill dataStructures = findOrCreateSkill("Data Structures", "Technical");
+            Skill networking = findOrCreateSkill("Networking", "Technical");
+            Skill cybersecurity = findOrCreateSkill("Cybersecurity", "Technical");
+            Skill python = findOrCreateSkill("Python", "Analytical");
+            Skill uiUx = findOrCreateSkill("UI/UX Design", "Technical");
+
+            Course cs101 = new Course(
+                    "CS101",
+                    "Introduction to Programming",
+                    "Foundational programming concepts, control flow, modular functions, and object-oriented basics.",
+                    3,
+                    "Semester 1",
+                    "Core"
+            );
+            cs101.setSkills(Set.of(java, python));
+            cs101 = courseRepository.save(cs101);
+
+            Course cs201 = new Course(
+                    "CS201",
+                    "Data Structures and Algorithms",
+                    "Linear and non-linear data structures, recursion, sorting, searching, and asymptotic complexity.",
+                    4,
+                    "Semester 2",
+                    "Core"
+            );
+            cs201.setPrerequisites(Set.of(cs101));
+            cs201.setSkills(Set.of(java, dataStructures));
+            cs201 = courseRepository.save(cs201);
+
+            Course cs205 = new Course(
+                    "CS205",
+                    "Database Systems",
+                    "Relational database modeling, normalization, SQL querying, indexing, and transaction integrity.",
+                    3,
+                    "Semester 1",
+                    "Core"
+            );
+            cs205.setPrerequisites(Set.of(cs101));
+            cs205.setSkills(Set.of(mysql));
+            cs205 = courseRepository.save(cs205);
+
+            Course cs210 = new Course(
+                    "CS210",
+                    "Applied Statistics & Data Analytics",
+                    "Probability distributions, hypothesis testing, regression analysis, and exploratory data pipelines.",
+                    3,
+                    "Semester 2",
+                    "Core"
+            );
+            cs210.setPrerequisites(Set.of(cs101));
+            cs210.setSkills(Set.of(python, mysql));
+            cs210 = courseRepository.save(cs210);
+
+            Course cs301 = new Course(
+                    "CS301",
+                    "Backend Web Development",
+                    "Enterprise RESTful and MVC web architecture with Spring Boot, JPA persistence, and UI integration.",
+                    4,
+                    "Semester 1",
+                    "Elective"
+            );
+            cs301.setPrerequisites(Set.of(cs201, cs205));
+            cs301.setSkills(Set.of(java, springBoot, mysql, uiUx));
+            cs301 = courseRepository.save(cs301);
+
+            Course cs320 = new Course(
+                    "CS320",
+                    "Computer Networks & Security",
+                    "TCP/IP protocol suite, network defense, cryptography essentials, and vulnerability assessment.",
+                    3,
+                    "Semester 2",
+                    "Elective"
+            );
+            cs320.setPrerequisites(Set.of(cs201));
+            cs320.setSkills(Set.of(networking, cybersecurity));
+            cs320 = courseRepository.save(cs320);
+
+            CareerPath backendEngineer = new CareerPath(
+                    "Backend Software Engineer",
+                    "Designs scalable APIs, microservices, and transactional data layers for enterprise web platforms.",
+                    "$75,000 - $115,000 / yr",
+                    "High"
+            );
+            backendEngineer.setRequiredSkills(Set.of(java, springBoot, mysql, dataStructures));
+            backendEngineer.setRecommendedCourses(Set.of(cs101, cs201, cs205, cs301));
+            careerPathRepository.save(backendEngineer);
+
+            CareerPath dataAnalyst = new CareerPath(
+                    "Data Analyst",
+                    "Transforms institutional and product datasets into actionable dashboards, forecasts, and KPI reports.",
+                    "$65,000 - $98,000 / yr",
+                    "Growing"
+            );
+            dataAnalyst.setRequiredSkills(Set.of(python, mysql, dataStructures));
+            dataAnalyst.setRecommendedCourses(Set.of(cs101, cs205, cs210));
+            careerPathRepository.save(dataAnalyst);
+
+            CareerPath securitySpecialist = new CareerPath(
+                    "Cybersecurity Specialist",
+                    "Protects enterprise infrastructure, monitors network threats, and enforces secure engineering practices.",
+                    "$80,000 - $125,000 / yr",
+                    "High"
+            );
+            securitySpecialist.setRequiredSkills(Set.of(networking, cybersecurity, python));
+            securitySpecialist.setRecommendedCourses(Set.of(cs101, cs201, cs320));
+            careerPathRepository.save(securitySpecialist);
+
+            if (opportunityRepository.count() == 0) {
+                Opportunity backendIntern = new Opportunity(
+                        "Backend Software Engineering Intern",
+                        "NMB Bank Digital Innovation Lab",
+                        OpportunityType.INTERNSHIP,
+                        "Arusha / Hybrid",
+                        LocalDate.now().plusMonths(2),
+                        "Collaborate with platform engineers to build Spring Boot microservices and MySQL integrations.",
+                        "https://careers.portal.edu/opportunities/backend-intern"
+                );
+                backendIntern.setRequiredSkills(Set.of(java, springBoot, mysql));
+                opportunityRepository.save(backendIntern);
+
+                Opportunity dataIntern = new Opportunity(
+                        "Data Analytics & BI Intern",
+                        "Vodacom Tech Hub",
+                        OpportunityType.INTERNSHIP,
+                        "Remote",
+                        LocalDate.now().plusMonths(3),
+                        "Analyze operational metrics in Python and SQL to support executive decision dashboards.",
+                        "https://careers.portal.edu/opportunities/data-analytics-intern"
+                );
+                dataIntern.setRequiredSkills(Set.of(python, mysql));
+                opportunityRepository.save(dataIntern);
+
+                Opportunity securityResearch = new Opportunity(
+                        "AI Network Intrusion Detection Capstone",
+                        "University Cybersecurity Research Lab",
+                        OpportunityType.RESEARCH,
+                        "Arusha Campus",
+                        LocalDate.now().plusMonths(4),
+                        "Research packet-level anomaly detection pipelines using Python and network telemetry.",
+                        "https://research.portal.edu/security-capstone"
+                );
+                securityResearch.setRequiredSkills(Set.of(networking, cybersecurity, python));
+                opportunityRepository.save(securityResearch);
+            }
+        }
+    }
+
+    private Skill findOrCreateSkill(String name, String category) {
+        return skillRepository.findByNameIgnoreCase(name)
+                .orElseGet(() -> skillRepository.save(new Skill(name, category)));
     }
 }

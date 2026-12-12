@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Opportunities | EduPath Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Toolbar -->
+            <section class="toolbar" aria-label="Opportunities Controls">
+                <form th:action="@{/admin/opportunities}" method="get" class="toolbar-search">
+                    <input type="search"
+                           name="q"
+                           class="form-control"
+                           th:value="${searchQuery}"
+                           placeholder="Search by title or organization..."
+                           aria-label="Search opportunities">
+                    <button type="submit" class="btn btn-secondary">Search</button>
+                    <a th:if="${searchQuery != null and !searchQuery.isEmpty()}"
+                       th:href="@{/admin/opportunities}"
+                       class="btn btn-secondary">Clear</a>
+                </form>
+
+                <div class="toolbar-actions">
+                    <span class="badge badge-role" th:text="${#lists.size(opportunities) + ' Opportunities'}">3 Opportunities</span>
+                    <button type="button" class="btn btn-primary" data-modal-open="opportunityModal">+ Add Opportunity</button>
+                </div>
+            </section>
+
+            <!-- Opportunities Table -->
+            <section class="card">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Internships, Projects &amp; Research</h3>
+                        <p class="section-subtitle">Curated experiential opportunities tagged with student skill requirements</p>
+                    </div>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(opportunities)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Organization</th>
+                            <th>Type</th>
+                            <th>Location</th>
+                            <th>Deadline</th>
+                            <th>Required Skills</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="opp : ${opportunities}">
+                            <td>
+                                <div style="font-weight: 600;" th:text="${opp.title}">Backend Engineering Intern</div>
+                                <div class="section-subtitle" th:text="${opp.description}">Description</div>
+                            </td>
+                            <td th:text="${opp.organization}">Organization</td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${opp.type.name() == 'INTERNSHIP'} ? ' badge-approved' : (${opp.type.name() == 'RESEARCH'} ? ' badge-career' : ' badge-role')"
+                                      th:text="${opp.type}">INTERNSHIP</span>
+                            </td>
+                            <td style="white-space: nowrap;" th:text="${opp.location}">Arusha / Hybrid</td>
+                            <td style="white-space: nowrap;" th:text="${opp.deadline != null ? #temporals.format(opp.deadline, 'dd MMM yyyy') : 'Open'}">12 Feb 2027</td>
+                            <td>
+                                <div class="pill-group" th:if="${!#lists.isEmpty(opp.requiredSkillNames)}">
+                                    <span class="pill pill-skill" th:each="s : ${opp.requiredSkillNames}" th:text="${s}">Java</span>
+                                </div>
+                                <span class="section-subtitle" th:if="${#lists.isEmpty(opp.requiredSkillNames)}">None</span>
+                            </td>
+                            <td>
+                                <div class="table-actions">
+                                    <a th:href="@{/admin/opportunities(editId=${opp.id})}" class="btn btn-secondary btn-sm">Edit</a>
+                                    <form th:action="@{/admin/opportunities/{id}/delete(id=${opp.id})}" method="post" class="inline-form">
+                                        <button type="submit"
+                                                class="btn btn-danger-soft btn-sm"
+                                                onclick="return confirm('Delete this opportunity?');">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(opportunities)}">
+                    No opportunities found. Click <strong>+ Add Opportunity</strong> to publish one.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Add / Edit Opportunity Modal -->
+<div id="opportunityModal"
+     class="modal-overlay"
+     th:classappend="${showOpportunityModal} ? ' is-open'"
+     th:attr="aria-hidden=${!showOpportunityModal}"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="opportunityModalTitle">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 id="opportunityModalTitle" class="modal-title" th:text="${editMode} ? 'Edit Opportunity' : 'Add Opportunity'">Add Opportunity</h3>
+            <button type="button" class="modal-close" data-modal-close="opportunityModal" aria-label="Close">&times;</button>
+        </div>
+
+        <form class="modal-form"
+              th:action="${editMode} ? @{/admin/opportunities/{id}(id=${opportunityForm.id})} : @{/admin/opportunities}"
+              th:object="${opportunityForm}"
+              method="post">
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group form-group-full">
+                        <label for="oppTitle" class="form-label">Opportunity Title</label>
+                        <input id="oppTitle" type="text" th:field="*{title}" class="form-control" placeholder="e.g. Backend Software Engineering Intern" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="oppOrg" class="form-label">Organization</label>
+                        <input id="oppOrg" type="text" th:field="*{organization}" class="form-control" placeholder="e.g. NMB Bank Tech Hub" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('organization')}" th:errors="*{organization}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="oppType" class="form-label">Type</label>
+                        <select id="oppType" th:field="*{type}" class="form-control" required>
+                            <option th:each="t : ${opportunityTypes}" th:value="${t}" th:text="${t}">INTERNSHIP</option>
+                        </select>
+                        <span class="field-error" th:if="${#fields.hasErrors('type')}" th:errors="*{type}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="oppLocation" class="form-label">Location</label>
+                        <input id="oppLocation" type="text" th:field="*{location}" class="form-control" placeholder="e.g. Arusha / Hybrid or Remote" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('location')}" th:errors="*{location}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="oppDeadline" class="form-label">Application Deadline</label>
+                        <input id="oppDeadline" type="date" th:field="*{deadline}" class="form-control" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('deadline')}" th:errors="*{deadline}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="oppUrl" class="form-label">Application URL (Optional)</label>
+                        <input id="oppUrl" type="url" th:field="*{applicationUrl}" class="form-control" placeholder="https://...">
+                        <span class="field-error" th:if="${#fields.hasErrors('applicationUrl')}" th:errors="*{applicationUrl}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="oppDesc" class="form-label">Description</label>
+                        <textarea id="oppDesc" th:field="*{description}" class="form-control" placeholder="Role scope, deliverables, and eligibility..." required></textarea>
+                        <span class="field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <span class="form-label">Required Skills</span>
+                        <div class="checkbox-grid" th:if="${!#lists.isEmpty(allSkills)}">
+                            <label class="checkbox-item" th:each="skill : ${allSkills}">
+                                <input type="checkbox" th:field="*{requiredSkillIds}" th:value="${skill.id}">
+                                <span th:text="${skill.name + ' (' + skill.category + ')'}">Java</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <a th:if="${editMode}" th:href="@{/admin/opportunities}" class="btn btn-secondary">Cancel</a>
+                <button th:unless="${editMode}" type="button" class="btn btn-secondary" data-modal-close="opportunityModal">Cancel</button>
+                <button type="submit" class="btn btn-primary" th:text="${editMode} ? 'Save Changes' : 'Create Opportunity'">Create Opportunity</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

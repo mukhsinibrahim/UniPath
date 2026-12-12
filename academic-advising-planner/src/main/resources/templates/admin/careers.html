@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Career Paths | EduPath Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Toolbar -->
+            <section class="toolbar" aria-label="Career Path Controls">
+                <form th:action="@{/admin/careers}" method="get" class="toolbar-search">
+                    <input type="search"
+                           name="q"
+                           class="form-control"
+                           th:value="${searchQuery}"
+                           placeholder="Search career title or demand level..."
+                           aria-label="Search career paths">
+                    <button type="submit" class="btn btn-secondary">Search</button>
+                    <a th:if="${searchQuery != null and !searchQuery.isEmpty()}"
+                       th:href="@{/admin/careers}"
+                       class="btn btn-secondary">Clear</a>
+                </form>
+
+                <div class="toolbar-actions">
+                    <span class="badge badge-career" th:text="${#lists.size(careers) + ' Career Paths'}">3 Career Paths</span>
+                    <button type="button" class="btn btn-primary" data-modal-open="careerModal">+ Add Career Path</button>
+                </div>
+            </section>
+
+            <!-- Career Paths Card Grid -->
+            <section class="career-grid" th:if="${!#lists.isEmpty(careers)}">
+                <article class="card career-card" th:each="cp : ${careers}">
+                    <div>
+                        <div class="career-card-header">
+                            <div>
+                                <h3 class="career-card-title" th:text="${cp.title}">Backend Software Engineer</h3>
+                                <div class="career-card-salary"
+                                     th:text="${cp.averageSalaryRange != null ? cp.averageSalaryRange : 'Salary benchmark not set'}">
+                                    $75,000 - $115,000 / yr
+                                </div>
+                            </div>
+                            <span class="badge"
+                                  th:classappend="${cp.demandLevel == 'High'} ? ' badge-approved' : ' badge-career'"
+                                  th:text="${cp.demandLevel + ' Demand'}">High Demand</span>
+                        </div>
+
+                        <p class="career-card-desc" style="margin-top: 12px;" th:text="${cp.description}">Description</p>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <div class="career-meta-block">
+                            <span class="career-meta-label">
+                                Required Skills (<span th:text="${cp.requiredSkillsCount}">4</span>)
+                            </span>
+                            <div class="pill-group" th:if="${!#lists.isEmpty(cp.requiredSkillNames)}">
+                                <span class="pill pill-skill" th:each="s : ${cp.requiredSkillNames}" th:text="${s}">Java</span>
+                            </div>
+                            <span class="section-subtitle" th:if="${#lists.isEmpty(cp.requiredSkillNames)}">No skills mapped</span>
+                        </div>
+
+                        <div class="career-meta-block">
+                            <span class="career-meta-label">
+                                Recommended Courses (<span th:text="${cp.recommendedCoursesCount}">4</span>)
+                            </span>
+                            <div class="pill-group" th:if="${!#lists.isEmpty(cp.recommendedCourseCodes)}">
+                                <span class="pill pill-prereq" th:each="code : ${cp.recommendedCourseCodes}" th:text="${code}">CS301</span>
+                            </div>
+                            <span class="section-subtitle" th:if="${#lists.isEmpty(cp.recommendedCourseCodes)}">No courses mapped</span>
+                        </div>
+                    </div>
+
+                    <div class="career-card-footer">
+                        <a th:href="@{/admin/careers(editId=${cp.id})}" class="btn btn-secondary btn-sm">Edit Mapping</a>
+                        <form th:action="@{/admin/careers/{id}/delete(id=${cp.id})}" method="post" class="inline-form">
+                            <button type="submit"
+                                    class="btn btn-danger-soft btn-sm"
+                                    onclick="return confirm('Delete this career path?');">Delete</button>
+                        </form>
+                    </div>
+                </article>
+            </section>
+
+            <section class="card empty-state" th:if="${#lists.isEmpty(careers)}">
+                No career paths found. Click <strong>+ Add Career Path</strong> to create one.
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Add / Edit Career Path Modal -->
+<div id="careerModal"
+     class="modal-overlay"
+     th:classappend="${showCareerModal} ? ' is-open'"
+     th:attr="aria-hidden=${!showCareerModal}"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="careerModalTitle">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 id="careerModalTitle" class="modal-title" th:text="${editMode} ? 'Edit Career Path' : 'Add Career Path'">Add Career Path</h3>
+            <button type="button" class="modal-close" data-modal-close="careerModal" aria-label="Close">&times;</button>
+        </div>
+
+        <form class="modal-form"
+              th:action="${editMode} ? @{/admin/careers/{id}(id=${careerForm.id})} : @{/admin/careers}"
+              th:object="${careerForm}"
+              method="post">
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group form-group-full">
+                        <label for="careerTitle" class="form-label">Career Title</label>
+                        <input id="careerTitle" type="text" th:field="*{title}" class="form-control" placeholder="e.g. Backend Software Engineer" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="careerDemand" class="form-label">Demand Level</label>
+                        <select id="careerDemand" th:field="*{demandLevel}" class="form-control" required>
+                            <option value="High">High</option>
+                            <option value="Growing">Growing</option>
+                            <option value="Moderate">Moderate</option>
+                        </select>
+                        <span class="field-error" th:if="${#fields.hasErrors('demandLevel')}" th:errors="*{demandLevel}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="careerSalary" class="form-label">Average Salary Range</label>
+                        <input id="careerSalary" type="text" th:field="*{averageSalaryRange}" class="form-control" placeholder="e.g. $75,000 - $115,000 / yr">
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="careerDesc" class="form-label">Description</label>
+                        <textarea id="careerDesc" th:field="*{description}" class="form-control" placeholder="Describe core responsibilities and industry alignment..." required></textarea>
+                        <span class="field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <span class="form-label">Required Skills</span>
+                        <div class="checkbox-grid" th:if="${!#lists.isEmpty(allSkills)}">
+                            <label class="checkbox-item" th:each="skill : ${allSkills}">
+                                <input type="checkbox" th:field="*{requiredSkillIds}" th:value="${skill.id}">
+                                <span th:text="${skill.name + ' (' + skill.category + ')'}">Java</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <span class="form-label">Recommended Courses</span>
+                        <div class="checkbox-grid" th:if="${!#lists.isEmpty(allCourses)}">
+                            <label class="checkbox-item" th:each="course : ${allCourses}">
+                                <input type="checkbox" th:field="*{recommendedCourseIds}" th:value="${course.id}">
+                                <span th:text="${course.code + ' — ' + course.title}">CS301</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <a th:if="${editMode}" th:href="@{/admin/careers}" class="btn btn-secondary">Cancel</a>
+                <button th:unless="${editMode}" type="button" class="btn btn-secondary" data-modal-close="careerModal">Cancel</button>
+                <button type="submit" class="btn btn-primary" th:text="${editMode} ? 'Save Changes' : 'Create Career Path'">Create Career Path</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>
