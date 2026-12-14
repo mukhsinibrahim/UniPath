@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assigned Students &amp; Plan Review | EduPath Advisor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <section class="card" aria-label="Assigned Students Roster">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title">Assigned Students &amp; Academic Plan Review</h2>
+                        <p class="section-subtitle">
+                            Inspect semester roadmaps, review masked opt-in contact channels, and approve or request plan revisions
+                        </p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(students) + ' Advisees'}">1 Advisees</span>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(students)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Program &amp; Year</th>
+                            <th>GPA &amp; Credits</th>
+                            <th>Target Career</th>
+                            <th>Plan Status</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="stu : ${students}">
+                            <td>
+                                <div style="font-weight: 600;" th:text="${stu.fullName}">Alex Rivera</div>
+                                <div class="section-subtitle">
+                                    <span th:text="${stu.registrationNumber}">CS-2026-001</span> &bull;
+                                    <span th:text="${stu.email}">student@portal.edu</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div th:text="${stu.program != null ? stu.program : 'BSc Computer Science'}">BSc Computer Science</div>
+                                <div class="section-subtitle" th:text="${stu.currentYear != null ? 'Year ' + stu.currentYear : 'Year 1'}">Year 2</div>
+                            </td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${#numbers.formatDecimal(stu.cumulativeGpa, 1, 2) + ' GPA'}">3.75 GPA</div>
+                                <div class="section-subtitle" th:text="${stu.earnedCredits + ' / ' + stu.requiredCredits + ' cr'}">6 / 120 cr</div>
+                            </td>
+                            <td th:text="${stu.targetCareerTitle}">Backend Software Engineer</td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${stu.planStatus.name() == 'APPROVED'} ? ' badge-approved' : (${stu.planStatus.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                                      th:text="${stu.planStatusLabel}">Draft</span>
+                            </td>
+                            <td>
+                                <button type="button"
+                                        class="btn btn-primary btn-sm"
+                                        th:attr="data-modal-open=${'reviewModal-' + stu.studentId}">Review Plan &amp; Contacts</button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(students)}">
+                    No students are currently assigned to you.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Scrollable Per-Student Plan Review & Masked Contacts Modals -->
+<div th:each="stu : ${students}"
+     th:id="${'reviewModal-' + stu.studentId}"
+     class="modal-overlay"
+     aria-hidden="true"
+     role="dialog"
+     aria-modal="true"
+     th:attr="aria-labelledby=${'reviewModalTitle-' + stu.studentId}">
+    <div class="modal-dialog modal-dialog-lg">
+        <div class="modal-header">
+            <div>
+                <h3 th:id="${'reviewModalTitle-' + stu.studentId}" class="modal-title">
+                    <span th:text="${stu.fullName}">Alex Rivera</span>
+                    (<span th:text="${stu.registrationNumber}">CS-2026-001</span>)
+                </h3>
+                <div class="section-subtitle">
+                    <span th:text="${stu.program}">BSc Computer Science</span> &bull;
+                    Target Career: <strong th:text="${stu.targetCareerTitle}">Backend Software Engineer</strong>
+                </div>
+            </div>
+            <button type="button"
+                    class="modal-close"
+                    th:attr="data-modal-close=${'reviewModal-' + stu.studentId}"
+                    aria-label="Close">&times;</button>
+        </div>
+
+        <form class="modal-form"
+              th:action="@{/advisor/students/{studentId}/review(studentId=${stu.studentId})}"
+              method="post">
+            <div class="modal-body">
+                <!-- Masked Contact Channels (Privacy Enforced) -->
+                <div class="career-meta-block" style="margin-bottom: 16px;">
+                    <span class="career-meta-label">Notification Channels (Phone/WhatsApp Masked for Privacy)</span>
+                    <div class="placeholder-list" th:if="${!#lists.isEmpty(stu.maskedContacts)}">
+                        <div class="placeholder-item" th:each="c : ${stu.maskedContacts}" style="padding: 8px 12px;">
+                            <div>
+                                <strong th:text="${c.typeLabel}">WhatsApp</strong>
+                                <span style="margin-left: 8px; font-family: monospace;" th:text="${c.value}">+255 7XX *** 678</span>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <span class="badge"
+                                      th:classappend="${c.verified} ? ' badge-approved' : ' badge-pending'"
+                                      th:text="${c.verified ? 'Verified' : 'Unverified'}">Verified</span>
+                                <span class="badge"
+                                      th:classappend="${c.active} ? ' badge-role' : ' badge-error'"
+                                      th:text="${c.active ? 'Active' : 'Paused'}">Active</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="section-subtitle" th:if="${#lists.isEmpty(stu.maskedContacts)}">
+                        No contact channels registered by this student yet.
+                    </div>
+                </div>
+
+                <!-- Semester-by-Semester Degree Plan -->
+                <div class="career-meta-block" style="margin-bottom: 16px;">
+                    <span class="career-meta-label">Semester-by-Semester Degree Plan</span>
+                    <div class="placeholder-list" th:if="${!#maps.isEmpty(stu.semesterMap)}">
+                        <div class="slot-card" th:each="entry : ${stu.semesterMap}">
+                            <div class="slot-card-time" th:text="${'Semester ' + entry.key}">Semester 1</div>
+                            <div class="semester-course-list">
+                                <div class="semester-course-item" th:each="pc : ${entry.value}">
+                                    <div class="semester-course-info">
+                                        <div class="semester-course-top">
+                                            <strong th:text="${pc.courseCode}">CS101</strong>
+                                            <span th:text="${pc.courseTitle}">Introduction to Programming</span>
+                                            <span class="badge badge-role" th:text="${pc.credits + ' cr'}">3 cr</span>
+                                        </div>
+                                    </div>
+                                    <span class="badge"
+                                          th:classappend="${pc.status.name() == 'COMPLETED'} ? ' badge-approved' : (${pc.status.name() == 'IN_PROGRESS'} ? ' badge-role' : ' badge-pending')"
+                                          th:text="${pc.statusLabel + (pc.grade != null ? ' (' + pc.grade + ')' : '')}">Completed (A)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="empty-state" th:if="${#maps.isEmpty(stu.semesterMap)}" style="padding: 16px;">
+                        This student has not added any courses to their degree plan yet.
+                    </div>
+                </div>
+
+                <!-- Advisor Feedback Input -->
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label th:for="${'feedback-' + stu.studentId}" class="form-label">Advisor Review Feedback</label>
+                    <textarea th:id="${'feedback-' + stu.studentId}"
+                              name="advisorFeedback"
+                              class="form-control"
+                              th:text="${stu.advisorFeedback}"
+                              placeholder="Provide guidance on course sequencing, prerequisites, or required revisions..."></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button"
+                        class="btn btn-secondary"
+                        th:attr="data-modal-close=${'reviewModal-' + stu.studentId}">Close</button>
+                <button type="submit"
+                        name="decision"
+                        value="NEEDS_REVISION"
+                        class="btn btn-danger-soft">Request Revision</button>
+                <button type="submit"
+                        name="decision"
+                        value="APPROVED"
+                        class="btn btn-primary">Approve Plan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

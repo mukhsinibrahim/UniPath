@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appointments &amp; Notification Outbox | EduPath Advisor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Create Advising Slot Card -->
+            <section class="card" aria-label="Create Advising Slot">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title">Create Advising Slot (UTC)</h2>
+                        <p class="section-subtitle">Publish open consultation windows for your assigned students to book</p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(slots) + ' Published Slots'}">5 Published Slots</span>
+                </div>
+
+                <form th:action="@{/advisor/slots}" method="post" class="filter-bar-form">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="slotDate" class="form-label">Date (UTC)</label>
+                        <input id="slotDate"
+                               type="date"
+                               name="slotDate"
+                               class="form-control"
+                               th:value="${defaultSlotDate}"
+                               required>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="startTime" class="form-label">Start Time</label>
+                        <input id="startTime"
+                               type="time"
+                               name="startTime"
+                               class="form-control"
+                               value="10:00"
+                               required>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="endTime" class="form-label">End Time</label>
+                        <input id="endTime"
+                               type="time"
+                               name="endTime"
+                               class="form-control"
+                               value="10:30"
+                               required>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="locationOrLink" class="form-label">Location / Meeting Link</label>
+                        <input id="locationOrLink"
+                               type="text"
+                               name="locationOrLink"
+                               class="form-control"
+                               placeholder="Room B-204 or https://meet.google.com/..."
+                               required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">+ Publish Slot</button>
+                </form>
+
+                <div class="pill-group" style="margin-top: 14px;" th:if="${!#lists.isEmpty(slots)}">
+                    <span class="pill"
+                          th:each="slot : ${slots}"
+                          th:classappend="${slot.booked} ? ' pill-missing' : ' pill-skill'">
+                        <span th:text="${#temporals.format(slot.startTimeUtc, 'dd MMM HH:mm') + ' UTC'}">15 Dec 10:00 UTC</span>
+                        &bull;
+                        <span th:text="${slot.booked ? 'Booked' : 'Open'}">Open</span>
+                    </span>
+                </div>
+            </section>
+
+            <!-- Appointments Management Table -->
+            <section class="card" aria-label="Appointments Management">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title">Appointments Management</h2>
+                        <p class="section-subtitle">Confirm, complete, cancel, export .ics calendar invites, and inspect audit trails</p>
+                    </div>
+                    <span class="badge badge-career" th:text="${#lists.size(appointments) + ' Appointments'}">1 Appointments</span>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(appointments)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Date / Time (UTC)</th>
+                            <th>Student</th>
+                            <th>Agenda &amp; Notes</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="appt : ${appointments}">
+                            <td style="white-space: nowrap;">
+                                <div style="font-weight: 600;" th:text="${#temporals.format(appt.startTimeUtc, 'dd MMM yyyy')}">15 Dec 2026</div>
+                                <div class="section-subtitle"
+                                     th:text="${#temporals.format(appt.startTimeUtc, 'HH:mm') + ' - ' + #temporals.format(appt.endTimeUtc, 'HH:mm') + ' UTC'}">
+                                    10:00 - 10:30 UTC
+                                </div>
+                            </td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${appt.studentName}">Alex Rivera</div>
+                                <div class="section-subtitle" th:text="${appt.studentEmail}">student@portal.edu</div>
+                            </td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${appt.meetingAgenda}">Semester 4 Course Selection</div>
+                                <div class="section-subtitle" th:if="${appt.prepNotes != null and !#strings.isEmpty(appt.prepNotes)}"
+                                     th:text="${'Student Prep: ' + appt.prepNotes}">Prep notes</div>
+                            </td>
+                            <td th:text="${appt.locationOrLink}">Room B-204</td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-approved' : (${appt.status.name() == 'COMPLETED'} ? ' badge-info' : (${appt.status.name() == 'CANCELLED'} ? ' badge-error' : ' badge-pending'))"
+                                      th:text="${appt.statusLabel}">Confirmed</span>
+                            </td>
+                            <td>
+                                <div class="table-actions" style="flex-wrap: wrap;">
+                                    <form th:if="${appt.status.name() == 'PENDING'}"
+                                          th:action="@{/advisor/appointments/{id}/confirm(id=${appt.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit" class="btn btn-primary btn-sm">Confirm</button>
+                                    </form>
+
+                                    <form th:if="${appt.status.name() == 'CONFIRMED'}"
+                                          th:action="@{/advisor/appointments/{id}/complete(id=${appt.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit" class="btn btn-primary btn-sm">Complete</button>
+                                    </form>
+
+                                    <form th:if="${appt.status.name() == 'PENDING' or appt.status.name() == 'CONFIRMED'}"
+                                          th:action="@{/advisor/appointments/{id}/cancel(id=${appt.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit"
+                                                class="btn btn-danger-soft btn-sm"
+                                                onclick="return confirm('Cancel this appointment and release the slot?');">Cancel</button>
+                                    </form>
+
+                                    <a th:href="@{/advisor/appointments/{id}/ics(id=${appt.id})}"
+                                       class="btn btn-secondary btn-sm">Download .ics</a>
+
+                                    <button type="button"
+                                            class="btn btn-secondary btn-sm"
+                                            th:attr="data-modal-open=${'auditModal-' + appt.id}">View Audit Trail</button>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(appointments)}">
+                    No appointments have been booked yet.
+                </div>
+            </section>
+
+            <!-- Multi-Channel Notification Delivery Outbox -->
+            <section class="card" aria-label="Notification Delivery Outbox">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title">Notification Delivery Outbox</h2>
+                        <p class="section-subtitle">
+                            Live multi-channel dispatch log across IN_APP, EMAIL, SMS, and WHATSAPP (phone destinations masked)
+                        </p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(deliveryLogs) + ' Recent Dispatches'}">2 Recent Dispatches</span>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(deliveryLogs)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Channel</th>
+                            <th>Recipient</th>
+                            <th>Destination</th>
+                            <th>Subject &amp; Payload</th>
+                            <th>Status</th>
+                            <th>Sent At (UTC)</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="logItem : ${deliveryLogs}">
+                            <td>
+                                <span class="badge badge-channel" th:text="${logItem.channelType}">EMAIL</span>
+                            </td>
+                            <td th:text="${logItem.recipientEmail}">student@portal.edu</td>
+                            <td style="font-family: monospace;" th:text="${logItem.destination}">student@portal.edu</td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${logItem.subject}">Advising Session Confirmed</div>
+                                <div class="section-subtitle" th:text="${logItem.payload}">Payload</div>
+                            </td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${logItem.deliveryStatus == 'SENT'} ? ' badge-approved' : (${logItem.deliveryStatus == 'SKIPPED_UNVERIFIED'} ? ' badge-pending' : ' badge-info')"
+                                      th:text="${logItem.deliveryStatus}">SIMULATED_SENT</span>
+                            </td>
+                            <td style="white-space: nowrap;"
+                                th:text="${logItem.sentAt != null ? #temporals.format(logItem.sentAt, 'dd MMM HH:mm:ss') : ''}">
+                                14 Dec 10:00:00
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(deliveryLogs)}">
+                    No notification dispatches logged yet.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Scrollable Appointment Audit Trail Modals -->
+<div th:each="appt : ${appointments}"
+     th:id="${'auditModal-' + appt.id}"
+     class="modal-overlay"
+     aria-hidden="true"
+     role="dialog"
+     aria-modal="true"
+     th:attr="aria-labelledby=${'auditModalTitle-' + appt.id}">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3 th:id="${'auditModalTitle-' + appt.id}" class="modal-title"
+                    th:text="${'Audit Trail — Appointment #' + appt.id}">Audit Trail</h3>
+                <div class="section-subtitle" th:text="${appt.studentName + ' • ' + appt.meetingAgenda}">Agenda</div>
+            </div>
+            <button type="button"
+                    class="modal-close"
+                    th:attr="data-modal-close=${'auditModal-' + appt.id}"
+                    aria-label="Close">&times;</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="audit-timeline" th:if="${!#lists.isEmpty(appt.auditTrail)}">
+                <div class="audit-item" th:each="entry : ${appt.auditTrail}">
+                    <div class="audit-item-top">
+                        <span>
+                            <span th:text="${entry.previousStatusLabel}">New</span>
+                            &rarr;
+                            <strong th:text="${entry.newStatusLabel}">Confirmed</strong>
+                        </span>
+                        <span class="section-subtitle"
+                              th:text="${entry.changedAt != null ? #temporals.format(entry.changedAt, 'dd MMM yyyy HH:mm') + ' UTC' : ''}">
+                            14 Dec 2026 10:00 UTC
+                        </span>
+                    </div>
+                    <div class="audit-item-meta">
+                        Actor: <strong th:text="${entry.actorEmail}">advisor@portal.edu</strong>
+                        <span th:if="${entry.note != null and !#strings.isEmpty(entry.note)}"
+                              th:text="${' • ' + entry.note}">Note</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(appt.auditTrail)}">
+                No audit entries recorded for this appointment.
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button"
+                    class="btn btn-secondary"
+                    th:attr="data-modal-close=${'auditModal-' + appt.id}">Close</button>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

@@ -91,10 +91,42 @@
             });
         });
 
+        // Notification Bell Dropdown
+        var notifBellBtn = document.getElementById('notifBellBtn');
+        var notifDropdown = document.getElementById('notifDropdown');
+
+        function closeNotifications() {
+            if (notifDropdown) {
+                notifDropdown.classList.remove('is-open');
+                notifDropdown.setAttribute('aria-hidden', 'true');
+            }
+            if (notifBellBtn) {
+                notifBellBtn.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        if (notifBellBtn && notifDropdown) {
+            notifBellBtn.addEventListener('click', function (event) {
+                event.stopPropagation();
+                var isOpen = notifDropdown.classList.toggle('is-open');
+                notifDropdown.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+                notifBellBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+
+            notifDropdown.addEventListener('click', function (event) {
+                event.stopPropagation();
+            });
+
+            document.addEventListener('click', function () {
+                closeNotifications();
+            });
+        }
+
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
                 closeSidebar();
                 closeAllModals();
+                closeNotifications();
             }
         });
     });

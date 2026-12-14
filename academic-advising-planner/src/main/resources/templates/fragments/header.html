@@ -32,6 +32,72 @@
     </div>
 
     <div class="topbar-right">
+        <!-- In-App Notification Bell Dropdown -->
+        <div class="notif-wrapper" sec:authorize="isAuthenticated()">
+            <button id="notifBellBtn"
+                    type="button"
+                    class="notif-bell-btn"
+                    aria-label="Notifications"
+                    aria-expanded="false"
+                    aria-controls="notifDropdown">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+                <span class="notif-badge"
+                      th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}"
+                      th:text="${unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}">1</span>
+            </button>
+
+            <div id="notifDropdown" class="notif-dropdown" aria-hidden="true">
+                <div class="notif-dropdown-header">
+                    <div>
+                        <strong>Notifications</strong>
+                        <span class="notif-count-sub"
+                              th:text="${(unreadNotificationCount ?: 0) + ' unread'}">1 unread</span>
+                    </div>
+                    <form th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}"
+                          th:action="@{/notifications/read-all}"
+                          method="post"
+                          class="inline-form">
+                        <button type="submit" class="btn-link-sm">Mark all read</button>
+                    </form>
+                </div>
+
+                <div class="notif-list" th:if="${recentNotifications != null and !#lists.isEmpty(recentNotifications)}">
+                    <div class="notif-item"
+                         th:each="n : ${recentNotifications}"
+                         th:classappend="${!n.readFlag} ? ' is-unread'">
+                        <div class="notif-item-content">
+                            <div class="notif-item-title">
+                                <span th:text="${n.title}">Notification Title</span>
+                                <span class="notif-dot" th:if="${!n.readFlag}" title="Unread"></span>
+                            </div>
+                            <p class="notif-item-msg" th:text="${n.message}">Notification message</p>
+                            <div class="notif-item-meta">
+                                <span th:text="${n.createdAt != null ? #temporals.format(n.createdAt, 'dd MMM HH:mm') + ' UTC' : ''}">14 Dec 10:00 UTC</span>
+                                <div class="notif-item-actions">
+                                    <a th:if="${n.linkUrl != null and !#strings.isEmpty(n.linkUrl)}"
+                                       th:href="@{${n.linkUrl}}"
+                                       class="btn-link-sm">Open</a>
+                                    <form th:if="${!n.readFlag}"
+                                          th:action="@{/notifications/{id}/read(id=${n.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit" class="btn-link-sm">Mark read</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="notif-empty" th:if="${recentNotifications == null or #lists.isEmpty(recentNotifications)}">
+                    No notifications yet. Appointment and plan updates will appear here.
+                </div>
+            </div>
+        </div>
+
         <div class="user-chip">
             <span class="user-name" th:text="${currentUser != null ? currentUser.fullName : #authentication.name}">Alex Rivera</span>
             <span class="badge badge-role" th:text="${currentUser != null ? currentUser.role : ''}">STUDENT</span>

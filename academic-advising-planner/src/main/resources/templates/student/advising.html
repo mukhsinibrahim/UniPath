@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advising &amp; Appointments | EduPath</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Assigned Advisor Card -->
+            <section class="action-banner" aria-label="Assigned Academic Advisor">
+                <div class="action-banner-content">
+                    <div class="action-banner-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                    </div>
+                    <div th:if="${assignedAdvisor != null}">
+                        <div class="action-banner-title">
+                            Assigned Academic Advisor:
+                            <span th:text="${assignedAdvisor.fullName}">Dr. Sarah Jenkins</span>
+                        </div>
+                        <p class="action-banner-desc">
+                            <span th:text="${assignedAdvisor.department != null ? assignedAdvisor.department : 'Academic Advising'}">Computer Science</span>
+                            &bull;
+                            <span th:text="${assignedAdvisor.email}">advisor@portal.edu</span>
+                        </p>
+                    </div>
+                    <div th:if="${assignedAdvisor == null}">
+                        <div class="action-banner-title">Assigned Academic Advisor: Pending Assignment</div>
+                        <p class="action-banner-desc">
+                            An administrator has not assigned an academic advisor to your profile yet. Once assigned, their open advising slots will appear below.
+                        </p>
+                    </div>
+                </div>
+                <span class="badge badge-approved" th:if="${assignedAdvisor != null}">Advisor Linked</span>
+                <span class="badge badge-pending" th:if="${assignedAdvisor == null}">Unassigned</span>
+            </section>
+
+            <!-- Available Advisor Time Slots -->
+            <section class="card" aria-label="Available Time Slots">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title">Available Advising Time Slots</h2>
+                        <p class="section-subtitle">Select an open slot to book a 1-on-1 advising session (all times shown in UTC)</p>
+                    </div>
+                    <span class="badge badge-career" th:text="${#lists.size(availableSlots) + ' Open Slots'}">4 Open Slots</span>
+                </div>
+
+                <div class="slots-grid" th:if="${!#lists.isEmpty(availableSlots)}">
+                    <article class="slot-card" th:each="slot : ${availableSlots}">
+                        <div class="slot-card-time"
+                             th:text="${#temporals.format(slot.startTimeUtc, 'EEE, dd MMM yyyy')}">Tue, 15 Dec 2026</div>
+                        <div style="font-size: 13px; font-weight: 600; color: var(--color-primary);"
+                             th:text="${#temporals.format(slot.startTimeUtc, 'HH:mm') + ' - ' + #temporals.format(slot.endTimeUtc, 'HH:mm') + ' UTC'}">
+                            14:00 - 14:30 UTC
+                        </div>
+                        <div class="slot-card-loc" th:text="${slot.locationOrLink}">Room B-204</div>
+                        <div style="margin-top: auto; padding-top: 6px;">
+                            <button type="button"
+                                    class="btn btn-primary btn-sm"
+                                    style="width: 100%;"
+                                    th:attr="data-modal-open=${'bookSlotModal-' + slot.id}">Book Session</button>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(availableSlots)}">
+                    No open advising slots are currently available from your assigned advisor.
+                </div>
+            </section>
+
+            <!-- My Appointments Table -->
+            <section class="card" aria-label="My Appointments">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title">My Appointments</h2>
+                        <p class="section-subtitle">Download .ics calendar invites or manage upcoming advising sessions</p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(appointments) + ' Sessions'}">1 Sessions</span>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(appointments)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Date / Time (UTC)</th>
+                            <th>Agenda &amp; Notes</th>
+                            <th>Location / Link</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="appt : ${appointments}">
+                            <td style="white-space: nowrap;">
+                                <div style="font-weight: 600;" th:text="${#temporals.format(appt.startTimeUtc, 'dd MMM yyyy')}">15 Dec 2026</div>
+                                <div class="section-subtitle"
+                                     th:text="${#temporals.format(appt.startTimeUtc, 'HH:mm') + ' - ' + #temporals.format(appt.endTimeUtc, 'HH:mm') + ' UTC'}">
+                                    10:00 - 10:30 UTC
+                                </div>
+                            </td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${appt.meetingAgenda}">Semester 4 Course Selection</div>
+                                <div class="section-subtitle" th:if="${appt.prepNotes != null and !#strings.isEmpty(appt.prepNotes)}"
+                                     th:text="${'Prep: ' + appt.prepNotes}">Prep notes</div>
+                                <div class="section-subtitle" th:if="${appt.advisorNotes != null and !#strings.isEmpty(appt.advisorNotes)}"
+                                     style="color: var(--color-primary-hover);"
+                                     th:text="${'Advisor: ' + appt.advisorNotes}">Advisor note</div>
+                            </td>
+                            <td th:text="${appt.locationOrLink}">Room B-204</td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-approved' : (${appt.status.name() == 'COMPLETED'} ? ' badge-info' : (${appt.status.name() == 'CANCELLED'} ? ' badge-error' : ' badge-pending'))"
+                                      th:text="${appt.statusLabel}">Confirmed</span>
+                            </td>
+                            <td>
+                                <div class="table-actions">
+                                    <a th:href="@{/student/advising/appointments/{id}/ics(id=${appt.id})}"
+                                       class="btn btn-secondary btn-sm">Download .ics</a>
+                                    <form th:if="${appt.status.name() == 'PENDING' or appt.status.name() == 'CONFIRMED'}"
+                                          th:action="@{/student/advising/appointments/{id}/cancel(id=${appt.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit"
+                                                class="btn btn-danger-soft btn-sm"
+                                                onclick="return confirm('Cancel this advising appointment?');">Cancel</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(appointments)}">
+                    You have not booked any advising sessions yet.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Scrollable Book Session Modals -->
+<div th:each="slot : ${availableSlots}"
+     th:id="${'bookSlotModal-' + slot.id}"
+     class="modal-overlay"
+     aria-hidden="true"
+     role="dialog"
+     aria-modal="true"
+     th:attr="aria-labelledby=${'bookSlotTitle-' + slot.id}">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3 th:id="${'bookSlotTitle-' + slot.id}" class="modal-title">Book Advising Session</h3>
+                <div class="section-subtitle"
+                     th:text="${#temporals.format(slot.startTimeUtc, 'EEE, dd MMM yyyy HH:mm') + ' UTC • ' + slot.locationOrLink}">
+                    Slot details
+                </div>
+            </div>
+            <button type="button"
+                    class="modal-close"
+                    th:attr="data-modal-close=${'bookSlotModal-' + slot.id}"
+                    aria-label="Close">&times;</button>
+        </div>
+
+        <form class="modal-form" th:action="@{/student/advising/book}" method="post">
+            <input type="hidden" name="slotId" th:value="${slot.id}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label th:for="${'agenda-' + slot.id}" class="form-label">Meeting Agenda</label>
+                    <input th:id="${'agenda-' + slot.id}"
+                           type="text"
+                           name="meetingAgenda"
+                           class="form-control"
+                           placeholder="e.g. Semester 4 Course Selection & Career Alignment"
+                           required>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label th:for="${'prepNotes-' + slot.id}" class="form-label">Preparation Notes (Optional)</label>
+                    <textarea th:id="${'prepNotes-' + slot.id}"
+                              name="prepNotes"
+                              class="form-control"
+                              placeholder="Questions about prerequisites, career tracks, or internships..."></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button"
+                        class="btn btn-secondary"
+                        th:attr="data-modal-close=${'bookSlotModal-' + slot.id}">Cancel</button>
+                <button type="submit" class="btn btn-primary">Confirm Booking</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>
