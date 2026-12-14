@@ -7,6 +7,7 @@ import com.advising.planner.model.Skill;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.SkillRepository;
+import com.advising.planner.repository.StudentCoursePlanRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,14 +31,17 @@ public class CourseService {
     private final CourseRepository courseRepository;
     private final SkillRepository skillRepository;
     private final CareerPathRepository careerPathRepository;
+    private final StudentCoursePlanRepository studentCoursePlanRepository;
 
     public CourseService(
             CourseRepository courseRepository,
             SkillRepository skillRepository,
-            CareerPathRepository careerPathRepository) {
+            CareerPathRepository careerPathRepository,
+            StudentCoursePlanRepository studentCoursePlanRepository) {
         this.courseRepository = courseRepository;
         this.skillRepository = skillRepository;
         this.careerPathRepository = careerPathRepository;
+        this.studentCoursePlanRepository = studentCoursePlanRepository;
     }
 
     @Transactional(readOnly = true)
@@ -101,6 +105,12 @@ public class CourseService {
     public void deleteCourse(Long id) {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Course not found with ID: " + id));
+
+        if (studentCoursePlanRepository.existsByCourse_Id(id)) {
+            throw new IllegalStateException(
+                    "Cannot delete course " + course.getCode()
+                            + " because it is currently in one or more student degree plans.");
+        }
 
         List<Course> dependentCourses = courseRepository.findByPrerequisites_Id(id);
         if (!dependentCourses.isEmpty()) {

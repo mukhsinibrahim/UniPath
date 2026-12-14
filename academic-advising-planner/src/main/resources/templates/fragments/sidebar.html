@@ -31,22 +31,29 @@
                 </svg>
                 <span>Dashboard</span>
             </a>
-            <a href="#degree-planner" class="nav-link" title="Coming in Milestone 2">
+            <a th:href="@{/student/planner}"
+               class="nav-link"
+               th:classappend="${activePage == 'planner'} ? ' active'">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
                 </svg>
                 <span>Degree Planner</span>
-                <span class="nav-link-soon">M2</span>
             </a>
-            <a href="#career-explorer" class="nav-link" title="Coming in Milestone 2">
+            <a th:href="@{/student/careers}"
+               class="nav-link"
+               th:classappend="${activePage == 'careers'} ? ' active'"
+               title="Coming in Milestone 4">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"></circle>
                     <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
                 </svg>
                 <span>Career Explorer</span>
-                <span class="nav-link-soon">M2</span>
+                <span class="nav-link-soon">M4</span>
             </a>
-            <a href="#advising" class="nav-link" title="Coming in Milestone 3">
+            <a th:href="@{/student/advising}"
+               class="nav-link"
+               th:classappend="${activePage == 'advising'} ? ' active'"
+               title="Coming in Milestone 4">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                     <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -54,14 +61,27 @@
                     <line x1="3" y1="10" x2="21" y2="10"></line>
                 </svg>
                 <span>Advising</span>
-                <span class="nav-link-soon">M3</span>
+                <span class="nav-link-soon">M4</span>
             </a>
-            <a href="#profile" class="nav-link">
+            <a th:href="@{/student/opportunities}"
+               class="nav-link"
+               th:classappend="${activePage == 'opportunities'} ? ' active'"
+               title="Coming in Milestone 4">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                </svg>
+                <span>Opportunities</span>
+                <span class="nav-link-soon">M4</span>
+            </a>
+            <a th:href="@{/student/profile}"
+               class="nav-link"
+               th:classappend="${activePage == 'profile'} ? ' active'">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>
                 </svg>
-                <span>Profile</span>
+                <span>Profile &amp; Contacts</span>
             </a>
         </th:block>
 

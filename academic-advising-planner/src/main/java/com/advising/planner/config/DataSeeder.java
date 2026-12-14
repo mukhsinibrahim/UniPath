@@ -1,16 +1,23 @@
 package com.advising.planner.config;
 
+import com.advising.planner.model.AcademicPlanStatus;
 import com.advising.planner.model.CareerPath;
+import com.advising.planner.model.ContactType;
 import com.advising.planner.model.Course;
 import com.advising.planner.model.Opportunity;
 import com.advising.planner.model.OpportunityType;
+import com.advising.planner.model.PlanCourseStatus;
 import com.advising.planner.model.Role;
 import com.advising.planner.model.Skill;
+import com.advising.planner.model.StudentContactMethod;
+import com.advising.planner.model.StudentCoursePlan;
 import com.advising.planner.model.User;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.OpportunityRepository;
 import com.advising.planner.repository.SkillRepository;
+import com.advising.planner.repository.StudentContactMethodRepository;
+import com.advising.planner.repository.StudentCoursePlanRepository;
 import com.advising.planner.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,6 +25,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Set;
 
 /**
@@ -32,6 +40,8 @@ public class DataSeeder implements CommandLineRunner {
     private final CourseRepository courseRepository;
     private final CareerPathRepository careerPathRepository;
     private final OpportunityRepository opportunityRepository;
+    private final StudentCoursePlanRepository studentCoursePlanRepository;
+    private final StudentContactMethodRepository studentContactMethodRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(
@@ -40,12 +50,16 @@ public class DataSeeder implements CommandLineRunner {
             CourseRepository courseRepository,
             CareerPathRepository careerPathRepository,
             OpportunityRepository opportunityRepository,
+            StudentCoursePlanRepository studentCoursePlanRepository,
+            StudentContactMethodRepository studentContactMethodRepository,
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.skillRepository = skillRepository;
         this.courseRepository = courseRepository;
         this.careerPathRepository = careerPathRepository;
         this.opportunityRepository = opportunityRepository;
+        this.studentCoursePlanRepository = studentCoursePlanRepository;
+        this.studentContactMethodRepository = studentContactMethodRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -54,8 +68,9 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         seedAdmin();
         User defaultAdvisor = seedAdvisor();
-        seedStudent(defaultAdvisor);
+        User defaultStudent = seedStudent(defaultAdvisor);
         seedAcademicAndCareerCatalog();
+        seedStudentPlannerData(defaultStudent);
     }
 
     private void seedAdmin() {
@@ -85,7 +100,7 @@ public class DataSeeder implements CommandLineRunner {
         });
     }
 
-    private void seedStudent(User defaultAdvisor) {
+    private User seedStudent(User defaultAdvisor) {
         String email = "student@portal.edu";
         User student = userRepository.findByEmail(email).orElseGet(() -> {
             User created = new User(
@@ -98,13 +113,16 @@ public class DataSeeder implements CommandLineRunner {
             created.setProgram("BSc Computer Science");
             created.setCurrentYear(2);
             created.setAssignedAdvisor(defaultAdvisor);
+            created.setPlanStatus(AcademicPlanStatus.DRAFT);
+            created.setRequiredCredits(120);
             return userRepository.save(created);
         });
 
         if (student.getAssignedAdvisor() == null && defaultAdvisor != null) {
             student.setAssignedAdvisor(defaultAdvisor);
-            userRepository.save(student);
+            student = userRepository.save(student);
         }
+        return student;
     }
 
     private void seedAcademicAndCareerCatalog() {
@@ -256,6 +274,54 @@ public class DataSeeder implements CommandLineRunner {
                 securityResearch.setRequiredSkills(Set.of(networking, cybersecurity, python));
                 opportunityRepository.save(securityResearch);
             }
+        }
+    }
+
+    private void seedStudentPlannerData(User student) {
+        if (student == null) {
+            return;
+        }
+
+        if (student.getTargetCareer() == null) {
+            careerPathRepository.findByTitleIgnoreCase("Backend Software Engineer")
+                    .ifPresent(career -> {
+                        student.setTargetCareer(career);
+                        if (student.getPlanStatus() == null) {
+                            student.setPlanStatus(AcademicPlanStatus.DRAFT);
+                        }
+                        if (student.getRequiredCredits() == null) {
+                            student.setRequiredCredits(120);
+                        }
+                        userRepository.save(student);
+                    });
+        }
+
+        if (studentCoursePlanRepository.countByStudent(student) == 0) {
+            courseRepository.findByCodeIgnoreCase("CS101").ifPresent(cs101 ->
+                    studentCoursePlanRepository.save(
+                            new StudentCoursePlan(student, cs101, 1, PlanCourseStatus.COMPLETED, "A")));
+            courseRepository.findByCodeIgnoreCase("CS205").ifPresent(cs205 ->
+                    studentCoursePlanRepository.save(
+                            new StudentCoursePlan(student, cs205, 2, PlanCourseStatus.COMPLETED, "B+")));
+            courseRepository.findByCodeIgnoreCase("CS201").ifPresent(cs201 ->
+                    studentCoursePlanRepository.save(
+                            new StudentCoursePlan(student, cs201, 3, PlanCourseStatus.IN_PROGRESS, null)));
+            courseRepository.findByCodeIgnoreCase("CS210").ifPresent(cs210 ->
+                    studentCoursePlanRepository.save(
+                            new StudentCoursePlan(student, cs210, 4, PlanCourseStatus.PLANNED, null)));
+        }
+
+        if (studentContactMethodRepository.countByStudent(student) == 0) {
+            StudentContactMethod primaryEmail = new StudentContactMethod(
+                    student,
+                    ContactType.EMAIL,
+                    student.getEmail(),
+                    true,
+                    true,
+                    LocalDateTime.now(),
+                    null
+            );
+            studentContactMethodRepository.save(primaryEmail);
         }
     }
 

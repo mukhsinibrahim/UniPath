@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}"/>
+    <title>Degree &amp; Course Planner | EduPath Student</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <!-- Prominent Prerequisite Validation Alert Banner -->
+            <div th:if="${prereqErrorMessage}" class="alert alert-warning prereq-alert" role="alert">
+                <strong>Prerequisite Check Blocked Course Addition:</strong>
+                <span th:text="${prereqErrorMessage}">Missing prerequisites</span>
+            </div>
+
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Top Action Bar -->
+            <section class="toolbar" aria-label="Degree Planner Controls">
+                <div class="planner-career-bar">
+                    <span class="badge badge-career"
+                          th:text="${'Target Career: ' + (dashboard?.targetCareerTitle ?: 'Not Selected') + ' (' + (dashboard?.skillMatchPercentage ?: 0) + '% Match)'}">
+                        Target Career: Backend Software Engineer (75% Match)
+                    </span>
+                    <span class="badge"
+                          th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                          th:text="${'Plan Status: ' + (dashboard?.planStatusLabel ?: 'Draft')}">Plan Status: Draft</span>
+
+                    <form th:action="@{/student/planner/career}" method="post" class="inline-assign-form" th:if="${!#lists.isEmpty(careers)}">
+                        <select name="careerPathId" class="form-control" aria-label="Switch Target Career">
+                            <option th:each="career : ${careers}"
+                                    th:value="${career.id}"
+                                    th:selected="${dashboard?.targetCareerId != null and career.id == dashboard.targetCareerId}"
+                                    th:text="${career.title}">Backend Software Engineer</option>
+                        </select>
+                        <button type="submit" class="btn btn-secondary btn-sm">Switch Career</button>
+                    </form>
+                </div>
+
+                <div class="toolbar-actions">
+                    <button type="button"
+                            class="btn btn-accent"
+                            data-modal-open="whatIfModal">
+                        What-If Scenario Simulator
+                    </button>
+
+                    <form th:action="@{/student/planner/submit}" method="post" class="inline-form">
+                        <button type="submit"
+                                class="btn btn-primary"
+                                th:disabled="${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'}"
+                                th:text="${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'} ? 'Submitted for Review' : 'Submit Plan for Approval'">
+                            Submit Plan for Approval
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Summary KPI Strip -->
+            <section class="planner-summary-strip card">
+                <div class="planner-metric">
+                    <span class="kpi-label">Cumulative GPA</span>
+                    <strong th:text="${#numbers.formatDecimal(dashboard?.cumulativeGpa ?: 0.0, 1, 2) + ' / 4.00'}">3.75 / 4.00</strong>
+                </div>
+                <div class="planner-metric">
+                    <span class="kpi-label">Earned Credits</span>
+                    <strong th:text="${(dashboard?.earnedCredits ?: 0) + ' cr'}">6 cr</strong>
+                </div>
+                <div class="planner-metric">
+                    <span class="kpi-label">In Progress</span>
+                    <strong th:text="${(dashboard?.inProgressCredits ?: 0) + ' cr'}">4 cr</strong>
+                </div>
+                <div class="planner-metric">
+                    <span class="kpi-label">Planned</span>
+                    <strong th:text="${(dashboard?.plannedCredits ?: 0) + ' cr'}">3 cr</strong>
+                </div>
+                <div class="planner-metric">
+                    <span class="kpi-label">Core vs Elective</span>
+                    <strong th:text="${(dashboard?.coreCredits ?: 0) + ' Core / ' + (dashboard?.electiveCredits ?: 0) + ' Elec'}">13 Core / 0 Elec</strong>
+                </div>
+            </section>
+
+            <!-- Semester Planner Grid (Semesters 1-6 + Toggle for 7-8) -->
+            <section aria-label="Semester Roadmap">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Multi-Semester Degree Roadmap</h3>
+                        <p class="section-subtitle">Courses are validated automatically against prerequisite chains across semesters</p>
+                    </div>
+                    <button type="button"
+                            id="toggleUpperSemestersBtn"
+                            class="btn btn-secondary btn-sm"
+                            th:attr="aria-expanded=${hasUpperSemesters}">
+                        <span th:text="${hasUpperSemesters} ? 'Hide Semesters 7–8' : 'Show Semesters 7–8'">Show Semesters 7–8</span>
+                    </button>
+                </div>
+
+                <div class="semester-grid">
+                    <article class="card semester-card"
+                             th:each="sem : ${#numbers.sequence(1, 8)}"
+                             th:classappend="${sem >= 7 and !hasUpperSemesters} ? ' is-hidden-semester'"
+                             th:attr="data-semester=${sem}">
+                        <div class="semester-header">
+                            <div>
+                                <h4 class="semester-title" th:text="${'Semester ' + sem}">Semester 1</h4>
+                                <span class="section-subtitle"
+                                      th:text="${(semesterMap[sem] != null ? #lists.size(semesterMap[sem]) : 0) + ' course(s)'}">1 course(s)</span>
+                            </div>
+                            <span class="badge badge-role" th:text="${(semesterCredits[sem] != null ? semesterCredits[sem] : 0) + ' Credits'}">3 Credits</span>
+                        </div>
+
+                        <div class="semester-course-list" th:if="${semesterMap[sem] != null and !#lists.isEmpty(semesterMap[sem])}">
+                            <div class="semester-course-item" th:each="item : ${semesterMap[sem]}">
+                                <div class="semester-course-info">
+                                    <div class="semester-course-top">
+                                        <strong th:text="${item.courseCode}">CS101</strong>
+                                        <span class="badge"
+                                              th:classappend="${item?.status?.name() == 'COMPLETED'} ? ' badge-approved' : (${item?.status?.name() == 'IN_PROGRESS'} ? ' badge-role' : ' badge-pending')"
+                                              th:text="${item?.statusLabel ?: 'Planned'}">Completed</span>
+                                        <span class="badge badge-career"
+                                              th:if="${!#strings.isEmpty(item.grade)}"
+                                              th:text="${'Grade: ' + item.grade}">Grade: A</span>
+                                    </div>
+                                    <div class="semester-course-title" th:text="${item.courseTitle}">Introduction to Programming</div>
+                                    <div class="semester-course-meta">
+                                        <span th:text="${(item.credits != null ? item.credits : 0) + ' cr'}">3 cr</span>
+                                        <span>&bull;</span>
+                                        <span th:text="${item.category ?: 'Core'}">Core</span>
+                                        <span th:if="${item.prerequisiteCodes != null and !#lists.isEmpty(item.prerequisiteCodes)}">&bull; Prereqs:
+                                            <span th:text="${#strings.listJoin(item.prerequisiteCodes, ', ')}">CS101</span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <form th:action="@{/student/planner/courses/{planId}/remove(planId=${item.id})}"
+                                      method="post"
+                                      class="inline-form">
+                                    <button type="submit"
+                                            class="btn btn-danger-soft btn-sm"
+                                            title="Remove course from plan">Remove</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="semester-empty" th:if="${semesterMap[sem] == null or #lists.isEmpty(semesterMap[sem])}">
+                            No courses scheduled for Semester <span th:text="${sem}">1</span> yet.
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- Course Catalog & Add Panel -->
+            <section class="card" aria-label="Course Catalog">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Course Catalog &amp; Add to Semester</h3>
+                        <p class="section-subtitle">Filter available courses, inspect prerequisites &amp; skills, and assign to a semester</p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(catalogCourses) + ' Courses'}">6 Courses</span>
+                </div>
+
+                <form th:action="@{/student/planner}" method="get" class="toolbar-search" style="max-width: 100%; margin-bottom: 16px;">
+                    <input type="search"
+                           name="q"
+                           class="form-control"
+                           th:value="${searchQuery}"
+                           placeholder="Search by course code or title (e.g. CS301, Backend)..."
+                           aria-label="Search course catalog">
+                    <select name="category" class="form-control" style="max-width: 160px;" aria-label="Filter by category">
+                        <option value="ALL" th:selected="${selectedCategory == 'ALL'}">All Categories</option>
+                        <option value="Core" th:selected="${selectedCategory == 'Core'}">Core Only</option>
+                        <option value="Elective" th:selected="${selectedCategory == 'Elective'}">Electives Only</option>
+                    </select>
+                    <button type="submit" class="btn btn-secondary">Filter</button>
+                    <a th:if="${!#strings.isEmpty(searchQuery) or (selectedCategory != null and selectedCategory != 'ALL')}"
+                       th:href="@{/student/planner}"
+                       class="btn btn-secondary">Reset</a>
+                </form>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(catalogCourses)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Course</th>
+                            <th>Credits &amp; Category</th>
+                            <th>Prerequisites</th>
+                            <th>Skills Gained</th>
+                            <th>Add to Semester</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="course : ${catalogCourses}">
+                            <td>
+                                <div style="font-weight: 700;" th:text="${course.code + ' — ' + course.title}">CS301 — Backend Web Development</div>
+                                <div class="section-subtitle" th:if="${course.description != null}" th:text="${course.description}">Description</div>
+                            </td>
+                            <td style="white-space: nowrap;">
+                                <div style="font-weight: 600;" th:text="${course.credits + ' Credits'}">4 Credits</div>
+                                <span class="badge"
+                                      th:classappend="${course.category == 'Core'} ? ' badge-role' : ' badge-career'"
+                                      th:text="${course.category}">Elective</span>
+                            </td>
+                            <td>
+                                <div class="pill-group" th:if="${!#lists.isEmpty(course.prerequisiteCodes)}">
+                                    <span class="pill pill-prereq" th:each="p : ${course.prerequisiteCodes}" th:text="${p}">CS201</span>
+                                </div>
+                                <span class="section-subtitle" th:if="${#lists.isEmpty(course.prerequisiteCodes)}">None</span>
+                            </td>
+                            <td>
+                                <div class="pill-group" th:if="${!#lists.isEmpty(course.skillNames)}">
+                                    <span class="pill pill-skill" th:each="s : ${course.skillNames}" th:text="${s}">Spring Boot</span>
+                                </div>
+                                <span class="section-subtitle" th:if="${#lists.isEmpty(course.skillNames)}">None</span>
+                            </td>
+                            <td>
+                                <span class="badge badge-approved"
+                                      th:if="${#sets.contains(plannedCourseIds, course.id)}">Already in Plan</span>
+
+                                <form th:unless="${#sets.contains(plannedCourseIds, course.id)}"
+                                      th:action="@{/student/planner/courses}"
+                                      method="post"
+                                      class="planner-add-form">
+                                    <input type="hidden" name="courseId" th:value="${course.id}">
+                                    <select name="semesterNumber" class="form-control form-control-sm" aria-label="Semester">
+                                        <option th:each="sem : ${#numbers.sequence(1, 8)}"
+                                                th:value="${sem}"
+                                                th:selected="${sem == 4}"
+                                                th:text="${'Sem ' + sem}">Sem 4</option>
+                                    </select>
+                                    <select name="status" class="form-control form-control-sm js-status-select" aria-label="Status">
+                                        <option value="PLANNED">Planned</option>
+                                        <option value="IN_PROGRESS">In Progress</option>
+                                        <option value="COMPLETED">Completed</option>
+                                    </select>
+                                    <select name="grade" class="form-control form-control-sm js-grade-select" aria-label="Grade" style="display: none;">
+                                        <option value="A">A</option>
+                                        <option value="B+" selected>B+</option>
+                                        <option value="B">B</option>
+                                        <option value="C+">C+</option>
+                                        <option value="C">C</option>
+                                        <option value="D">D</option>
+                                        <option value="F">F</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(catalogCourses)}">
+                    No catalog courses match your filter.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Read-Only "What-If" Scenario Simulator Modal -->
+<div id="whatIfModal"
+     class="modal-overlay"
+     aria-hidden="true"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="whatIfModalTitle">
+    <div class="modal-dialog modal-dialog-lg">
+        <div class="modal-header">
+            <div>
+                <h3 id="whatIfModalTitle" class="modal-title">Read-Only "What-If" Scenario Simulator</h3>
+                <p class="section-subtitle">Preview how switching careers or adding hypothetical courses affects readiness without saving changes</p>
+            </div>
+            <button type="button" class="modal-close" data-modal-close="whatIfModal" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-grid" style="margin-bottom: 16px;">
+                <div class="form-group form-group-full">
+                    <label for="whatIfCareerSelect" class="form-label">Simulated Target Career Path</label>
+                    <select id="whatIfCareerSelect" class="form-control">
+                        <option th:each="career : ${careers}"
+                                th:value="${career.id}"
+                                th:selected="${dashboard?.targetCareerId != null and career.id == dashboard.targetCareerId}"
+                                th:text="${career.title + ' (' + (career.demandLevel ?: 'Standard') + ' Demand)'}">Backend Software Engineer</option>
+                    </select>
+                </div>
+
+                <div class="form-group form-group-full">
+                    <span class="form-label">Hypothetical Extra Courses to Simulate</span>
+                    <div class="checkbox-grid" id="whatIfCourseList">
+                        <label class="checkbox-item"
+                               th:each="course : ${allCourses}"
+                               th:if="${!#sets.contains(plannedCourseIds, course.id)}">
+                            <input type="checkbox"
+                                   class="whatif-course-checkbox"
+                                   th:value="${course.id}">
+                            <span th:text="${course.code + ' — ' + course.title + ' (' + (course.credits != null ? course.credits : 0) + ' cr)'}">CS301 — Backend Web Development (4 cr)</span>
+                        </label>
+                    </div>
+                    <span class="section-subtitle" th:if="${!#lists.isEmpty(allCourses) and #sets.size(plannedCourseIds) >= #lists.size(allCourses)}">
+                        All catalog courses are already in your degree plan.
+                    </span>
+                </div>
+            </div>
+
+            <div class="whatif-results-box" id="whatIfResultsBox">
+                <div class="section-header" style="margin-bottom: 10px;">
+                    <div>
+                        <div class="career-meta-label">Simulated Readiness Preview</div>
+                        <h4 class="section-title" id="whatIfCareerHeading">Select a career &amp; run preview</h4>
+                    </div>
+                    <span class="badge badge-career" id="whatIfReadinessBadge">0% Match</span>
+                </div>
+
+                <div class="progress-bar-track" aria-label="Simulated Skill Readiness">
+                    <div class="progress-bar-fill" id="whatIfProgressBar" style="width: 0%;"></div>
+                </div>
+
+                <div class="whatif-metrics-row">
+                    <div>
+                        <span class="section-subtitle">Current vs. Simulated Readiness</span>
+                        <div style="font-weight: 700;" id="whatIfDeltaText">--</div>
+                    </div>
+                    <div>
+                        <span class="section-subtitle">Projected Total Plan Credits</span>
+                        <div style="font-weight: 700;" id="whatIfCreditsText">--</div>
+                    </div>
+                </div>
+
+                <div id="whatIfWarningsBox" class="alert alert-warning" style="display: none; margin-top: 12px; margin-bottom: 0;"></div>
+
+                <div class="skill-breakdown-row" style="margin-top: 12px;">
+                    <div>
+                        <div class="career-meta-label">Matched Career Skills</div>
+                        <div class="pill-group" id="whatIfMatchedSkills" style="margin-top: 6px;"></div>
+                    </div>
+                    <div>
+                        <div class="career-meta-label">Remaining Skill Gaps</div>
+                        <div class="pill-group" id="whatIfMissingSkills" style="margin-top: 6px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-modal-close="whatIfModal">Close Preview</button>
+            <button type="button" class="btn btn-secondary" id="runWhatIfBtn">Recalculate Preview</button>
+            <form th:action="@{/student/planner/career}" method="post" class="inline-form" id="applyWhatIfCareerForm">
+                <input type="hidden" name="careerPathId" id="applyWhatIfCareerId"
+                       th:value="${dashboard?.targetCareerId != null ? dashboard.targetCareerId : (!#lists.isEmpty(careers) ? careers[0].id : '')}">
+                <button type="submit" class="btn btn-primary" th:disabled="${#lists.isEmpty(careers)}">Apply This Career</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+<script>
+    (function () {
+        'use strict';
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // Toggle Semesters 7-8 visibility
+            var toggleBtn = document.getElementById('toggleUpperSemestersBtn');
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', function () {
+                    var hiddenCards = document.querySelectorAll('.semester-card[data-semester="7"], .semester-card[data-semester="8"]');
+                    var currentlyHidden = Array.from(hiddenCards).some(function (el) {
+                        return el.classList.contains('is-hidden-semester');
+                    });
+                    hiddenCards.forEach(function (el) {
+                        el.classList.toggle('is-hidden-semester', !currentlyHidden);
+                    });
+                    toggleBtn.querySelector('span').textContent = currentlyHidden ? 'Hide Semesters 7–8' : 'Show Semesters 7–8';
+                    toggleBtn.setAttribute('aria-expanded', currentlyHidden ? 'true' : 'false');
+                });
+            }
+
+            // Show grade selector only when status == COMPLETED
+            document.querySelectorAll('.planner-add-form').forEach(function (form) {
+                var statusSelect = form.querySelector('.js-status-select');
+                var gradeSelect = form.querySelector('.js-grade-select');
+                if (statusSelect && gradeSelect) {
+                    var syncGrade = function () {
+                        gradeSelect.style.display = statusSelect.value === 'COMPLETED' ? 'inline-block' : 'none';
+                    };
+                    statusSelect.addEventListener('change', syncGrade);
+                    syncGrade();
+                }
+            });
+
+            // What-If Scenario Simulator AJAX
+            var careerSelect = document.getElementById('whatIfCareerSelect');
+            var runBtn = document.getElementById('runWhatIfBtn');
+            var applyCareerInput = document.getElementById('applyWhatIfCareerId');
+            var csrfMeta = document.querySelector('meta[name="_csrf"]');
+            var csrfHeaderMeta = document.querySelector('meta[name="_csrf_header"]');
+
+            function renderPills(container, items, cssClass, emptyText) {
+                container.innerHTML = '';
+                if (!items || items.length === 0) {
+                    var span = document.createElement('span');
+                    span.className = 'section-subtitle';
+                    span.textContent = emptyText;
+                    container.appendChild(span);
+                    return;
+                }
+                items.forEach(function (text) {
+                    var pill = document.createElement('span');
+                    pill.className = 'pill ' + cssClass;
+                    pill.textContent = text;
+                    container.appendChild(pill);
+                });
+            }
+
+            function runWhatIfSimulation() {
+                if (!careerSelect) {
+                    return;
+                }
+                var careerId = careerSelect.value ? Number(careerSelect.value) : null;
+                if (applyCareerInput && careerId) {
+                    applyCareerInput.value = careerId;
+                }
+
+                var extraCourseIds = Array.from(document.querySelectorAll('.whatif-course-checkbox:checked'))
+                    .map(function (cb) { return Number(cb.value); });
+
+                var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+                if (csrfMeta && csrfHeaderMeta) {
+                    headers[csrfHeaderMeta.getAttribute('content')] = csrfMeta.getAttribute('content');
+                }
+
+                fetch('/api/student/what-if', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({
+                        simulatedCareerId: careerId,
+                        extraCourseIds: extraCourseIds
+                    })
+                })
+                .then(function (resp) { return resp.json(); })
+                .then(function (data) {
+                    if (data.error) {
+                        document.getElementById('whatIfCareerHeading').textContent = data.error;
+                        return;
+                    }
+                    document.getElementById('whatIfCareerHeading').textContent = data.simulatedCareerTitle;
+                    document.getElementById('whatIfReadinessBadge').textContent = data.simulatedSkillReadinessPercent + '% Match';
+                    document.getElementById('whatIfProgressBar').style.width = data.simulatedSkillReadinessPercent + '%';
+
+                    var deltaSign = data.readinessDeltaPercent >= 0 ? '+' : '';
+                    document.getElementById('whatIfDeltaText').textContent =
+                        data.currentSkillReadinessPercent + '% -> ' + data.simulatedSkillReadinessPercent
+                        + '% (' + deltaSign + data.readinessDeltaPercent + '%)';
+
+                    document.getElementById('whatIfCreditsText').textContent =
+                        data.simulatedTotalCredits + ' cr (+' + data.addedCredits + ' hypothetical cr)';
+
+                    var warningsBox = document.getElementById('whatIfWarningsBox');
+                    if (data.prerequisiteWarnings && data.prerequisiteWarnings.length > 0) {
+                        warningsBox.style.display = 'block';
+                        warningsBox.innerHTML = '<strong>Prerequisite Warnings:</strong> '
+                            + data.prerequisiteWarnings.map(function (w) {
+                                var div = document.createElement('div');
+                                div.textContent = w;
+                                return div.outerHTML;
+                            }).join('');
+                    } else {
+                        warningsBox.style.display = 'none';
+                        warningsBox.innerHTML = '';
+                    }
+
+                    renderPills(document.getElementById('whatIfMatchedSkills'), data.matchedSkills, 'pill-skill', 'None');
+                    renderPills(document.getElementById('whatIfMissingSkills'), data.missingSkills, 'pill-missing', 'No remaining gaps!');
+                })
+                .catch(function (err) {
+                    console.warn('What-If simulation error:', err);
+                });
+            }
+
+            if (careerSelect) {
+                careerSelect.addEventListener('change', runWhatIfSimulation);
+            }
+            document.querySelectorAll('.whatif-course-checkbox').forEach(function (cb) {
+                cb.addEventListener('change', runWhatIfSimulation);
+            });
+            if (runBtn) {
+                runBtn.addEventListener('click', runWhatIfSimulation);
+            }
+            document.querySelectorAll('[data-modal-open="whatIfModal"]').forEach(function (trigger) {
+                trigger.addEventListener('click', runWhatIfSimulation);
+            });
+        });
+    })();
+</script>
+</body>
+</html>

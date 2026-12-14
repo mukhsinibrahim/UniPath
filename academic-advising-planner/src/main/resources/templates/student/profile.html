@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Profile &amp; Contact Preferences | EduPath Student</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <!-- Student Profile Header Strip -->
+            <section class="welcome-strip">
+                <div>
+                    <h2 class="welcome-title" th:text="${currentUser?.fullName ?: 'Student'}">Alex Rivera</h2>
+                    <div class="welcome-meta">
+                        <span>Reg No: <strong th:text="${currentUser?.registrationNumber != null ? currentUser.registrationNumber : 'Pending'}">CS-2026-001</strong></span>
+                        <span class="meta-divider">&bull;</span>
+                        <span th:text="${currentUser?.program != null ? currentUser.program : 'BSc Computer Science'}">BSc Computer Science</span>
+                        <span class="meta-divider">&bull;</span>
+                        <span th:text="${'Advisor: ' + (dashboard?.assignedAdvisorName ?: 'Pending Assignment')}">Advisor: Dr. Sarah Jenkins</span>
+                    </div>
+                </div>
+                <div class="toolbar-actions">
+                    <span class="badge badge-approved"
+                          th:text="${'GPA: ' + #numbers.formatDecimal(dashboard.cumulativeGpa, 1, 2) + ' / 4.00'}">GPA: 3.75 / 4.00</span>
+                    <span class="badge badge-career"
+                          th:text="${dashboard.earnedCredits + ' / ' + dashboard.requiredCredits + ' Credits'}">6 / 120 Credits</span>
+                </div>
+            </section>
+
+            <!-- Academic Transcript & GPA Summary Card -->
+            <section class="card" aria-label="Academic Transcript and GPA Summary">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Academic Transcript &amp; GPA Summary</h3>
+                        <p class="section-subtitle">
+                            Completed and in-progress coursework contributing to your cumulative GPA
+                            (<strong th:text="${dashboard?.academicStanding ?: 'No Grades Yet'}">Dean's List</strong>)
+                        </p>
+                    </div>
+                    <a th:href="@{/student/planner}" class="btn btn-secondary btn-sm">Manage in Planner</a>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(transcriptCourses)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Semester</th>
+                            <th>Course Code</th>
+                            <th>Title</th>
+                            <th>Credits</th>
+                            <th>Status</th>
+                            <th>Grade</th>
+                            <th>GPA Points</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="item : ${transcriptCourses}">
+                            <td th:text="${'Semester ' + item.semesterNumber}">Semester 1</td>
+                            <td style="font-weight: 700;" th:text="${item.courseCode}">CS101</td>
+                            <td th:text="${item.courseTitle}">Introduction to Programming</td>
+                            <td th:text="${item.credits}">3</td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${item?.status?.name() == 'COMPLETED'} ? ' badge-approved' : ' badge-role'"
+                                      th:text="${item?.statusLabel ?: 'In Progress'}">Completed</span>
+                            </td>
+                            <td style="font-weight: 700;" th:text="${item.grade != null ? item.grade : 'In Progress'}">A</td>
+                            <td th:text="${item.gpaPoints != null ? #numbers.formatDecimal(item.gpaPoints, 1, 2) : '—'}">4.00</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(transcriptCourses)}">
+                    No completed or in-progress courses recorded yet.
+                </div>
+            </section>
+
+            <!-- Multi-Channel Contact Preferences & Change Password -->
+            <section class="profile-grid">
+                <!-- Contact Preferences Card -->
+                <article id="contacts" class="card">
+                    <div class="section-header">
+                        <div>
+                            <h3 class="section-title">Multi-Channel Contact Preferences</h3>
+                            <p class="section-subtitle">
+                                Opt in to SMS, WhatsApp, or secondary email alerts for advising sign-offs and appointment reminders
+                            </p>
+                        </div>
+                        <span class="badge badge-role" th:text="${#lists.size(contacts) + ' Channels'}">1 Channels</span>
+                    </div>
+
+                    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+                    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+                    <form th:action="@{/student/profile/contacts}"
+                          th:object="${contactForm}"
+                          method="post"
+                          class="form-grid"
+                          style="margin-bottom: 18px;">
+                        <div class="form-group">
+                            <label for="contactType" class="form-label">Channel Type</label>
+                            <select id="contactType" th:field="*{type}" class="form-control" required>
+                                <option th:each="ct : ${contactTypes}"
+                                        th:value="${ct}"
+                                        th:text="${ct.displayLabel}">WhatsApp</option>
+                            </select>
+                            <span class="field-error" th:if="${#fields.hasErrors('type')}" th:errors="*{type}"></span>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="contactValue" class="form-label">Phone (+255...) or Email</label>
+                            <input id="contactValue"
+                                   type="text"
+                                   th:field="*{value}"
+                                   class="form-control"
+                                   placeholder="+255712345678 or alt@email.com"
+                                   required>
+                            <span class="field-error" th:if="${#fields.hasErrors('value')}" th:errors="*{value}"></span>
+                        </div>
+
+                        <div class="form-group form-group-full">
+                            <label class="consent-check-row">
+                                <input type="checkbox" th:field="*{consentGiven}">
+                                <span>I consent to receive academic advising &amp; appointment alerts via this channel</span>
+                            </label>
+                        </div>
+
+                        <div class="form-group form-group-full">
+                            <button type="submit" class="btn btn-primary">Save Channel &amp; Send Verification OTP</button>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive" th:if="${!#lists.isEmpty(contacts)}">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>Channel</th>
+                                <th>Destination</th>
+                                <th>Status</th>
+                                <th>OTP Verification / Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="contact : ${contacts}">
+                                <td style="font-weight: 600;" th:text="${contact.typeLabel}">Email</td>
+                                <td th:text="${contact.value}">student@portal.edu</td>
+                                <td>
+                                    <div class="pill-group">
+                                        <span class="badge"
+                                              th:classappend="${contact.verified} ? ' badge-approved' : ' badge-pending'"
+                                              th:text="${contact.verified} ? 'Verified' : 'Pending OTP'">Verified</span>
+                                        <span class="badge"
+                                              th:classappend="${contact.active} ? ' badge-role' : ' badge-error'"
+                                              th:text="${contact.active} ? 'Active' : 'Paused'">Active</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="contact-actions-stack">
+                                        <form th:if="${!contact.verified}"
+                                              th:action="@{/student/profile/contacts/{id}/verify(id=${contact.id})}"
+                                              method="post"
+                                              class="otp-inline-form">
+                                            <input type="text"
+                                                   name="otpCode"
+                                                   maxlength="6"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="6-digit OTP"
+                                                   aria-label="Enter 6-digit OTP"
+                                                   required>
+                                            <button type="submit" class="btn btn-accent btn-sm">Verify</button>
+                                        </form>
+
+                                        <div class="table-actions">
+                                            <form th:if="${!contact.verified}"
+                                                  th:action="@{/student/profile/contacts/{id}/resend-otp(id=${contact.id})}"
+                                                  method="post"
+                                                  class="inline-form">
+                                                <button type="submit" class="btn btn-secondary btn-sm">Resend OTP</button>
+                                            </form>
+
+                                            <form th:action="@{/student/profile/contacts/{id}/toggle(id=${contact.id})}"
+                                                  method="post"
+                                                  class="inline-form">
+                                                <button type="submit"
+                                                        class="btn btn-secondary btn-sm"
+                                                        th:text="${contact.active} ? 'Pause' : 'Activate'">Pause</button>
+                                            </form>
+
+                                            <form th:action="@{/student/profile/contacts/{id}/delete(id=${contact.id})}"
+                                                  method="post"
+                                                  class="inline-form">
+                                                <button type="submit"
+                                                        class="btn btn-danger-soft btn-sm"
+                                                        onclick="return confirm('Remove this contact method?');">Delete</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+
+                <!-- Change Password Card -->
+                <article id="security" class="card">
+                    <div class="section-header">
+                        <div>
+                            <h3 class="section-title">Change Password</h3>
+                            <p class="section-subtitle">Update your EduPath student account password</p>
+                        </div>
+                        <span class="badge badge-role">BCrypt Protected</span>
+                    </div>
+
+                    <div th:if="${passwordSuccessMessage}" class="alert alert-success" th:text="${passwordSuccessMessage}"></div>
+                    <div th:if="${passwordErrorMessage}" class="alert alert-error" th:text="${passwordErrorMessage}"></div>
+
+                    <form th:action="@{/student/profile/password}" method="post">
+                        <div class="form-group">
+                            <label for="currentPassword" class="form-label">Current Password</label>
+                            <input id="currentPassword"
+                                   type="password"
+                                   name="currentPassword"
+                                   class="form-control"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="newPassword" class="form-label">New Password</label>
+                            <input id="newPassword"
+                                   type="password"
+                                   name="newPassword"
+                                   minlength="6"
+                                   class="form-control"
+                                   placeholder="At least 6 characters"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="confirmPassword" class="form-label">Confirm New Password</label>
+                            <input id="confirmPassword"
+                                   type="password"
+                                   name="confirmPassword"
+                                   minlength="6"
+                                   class="form-control"
+                                   required>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-full">Update Password</button>
+                    </form>
+                </article>
+            </section>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

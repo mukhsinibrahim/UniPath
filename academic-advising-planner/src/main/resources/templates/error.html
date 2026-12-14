@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Error | EduPath Academic Advising Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body class="auth-page">
+<main class="auth-card auth-card-wide">
+    <div class="auth-header">
+        <div class="auth-logo" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+            </svg>
+        </div>
+
+        <div style="margin-bottom: 10px;">
+            <span class="badge"
+                  th:classappend="${status == 403 or status == 500} ? ' badge-error' : ' badge-pending'"
+                  th:text="${'Error ' + (status != null ? status : 500)}">Error 500</span>
+        </div>
+
+        <h1 class="auth-title"
+            th:text="${status == 404} ? 'Page Not Found' : (${status == 403} ? 'Access Restricted' : (${status == 400} ? 'Invalid Request' : 'Something Went Wrong'))">
+            Something Went Wrong
+        </h1>
+
+        <p class="auth-subtitle" th:if="${status == 404}">
+            The page or resource you requested could not be found in the EduPath portal.
+        </p>
+        <p class="auth-subtitle" th:if="${status == 403}">
+            You do not have permission to view this page or perform this action with your current role.
+        </p>
+        <p class="auth-subtitle" th:if="${status == 400}">
+            The submitted request could not be processed. Please review your input and try again.
+        </p>
+        <p class="auth-subtitle" th:if="${status == null or (status != 404 and status != 403 and status != 400)}">
+            An unexpected issue occurred while loading this page. Your saved data remains intact.
+        </p>
+    </div>
+
+    <div class="demo-box" style="margin-top: 0; margin-bottom: 20px;">
+        <div class="demo-box-title">Request Details</div>
+        <div class="demo-row">
+            <span>Status</span>
+            <code th:text="${(status != null ? status : 500) + (error != null ? ' — ' + error : '')}">500 — Internal Server Error</code>
+        </div>
+        <div class="demo-row" th:if="${path != null}">
+            <span>Path</span>
+            <code th:text="${path}">/student/planner</code>
+        </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
+        <a sec:authorize="hasRole('STUDENT')" th:href="@{/student/dashboard}" class="btn btn-primary">
+            Back to Dashboard
+        </a>
+        <a sec:authorize="hasRole('ADVISOR')" th:href="@{/advisor/dashboard}" class="btn btn-primary">
+            Back to Dashboard
+        </a>
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/dashboard}" class="btn btn-primary">
+            Back to Dashboard
+        </a>
+        <a sec:authorize="isAnonymous()" th:href="@{/login}" class="btn btn-primary">
+            Back to Sign In
+        </a>
+        <button type="button" class="btn btn-secondary" onclick="window.history.back();">
+            Go Back
+        </button>
+    </div>
+</main>
+</body>
+</html>
