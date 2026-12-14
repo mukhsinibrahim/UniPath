@@ -1,9 +1,15 @@
 package com.advising.planner.config;
 
 import com.advising.planner.model.AcademicPlanStatus;
+import com.advising.planner.model.AdvisorSlot;
+import com.advising.planner.model.Appointment;
+import com.advising.planner.model.AppointmentAuditLog;
+import com.advising.planner.model.AppointmentStatus;
 import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.ContactType;
 import com.advising.planner.model.Course;
+import com.advising.planner.model.Notification;
+import com.advising.planner.model.NotificationDeliveryLog;
 import com.advising.planner.model.Opportunity;
 import com.advising.planner.model.OpportunityType;
 import com.advising.planner.model.PlanCourseStatus;
@@ -12,8 +18,13 @@ import com.advising.planner.model.Skill;
 import com.advising.planner.model.StudentContactMethod;
 import com.advising.planner.model.StudentCoursePlan;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.AdvisorSlotRepository;
+import com.advising.planner.repository.AppointmentAuditLogRepository;
+import com.advising.planner.repository.AppointmentRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
+import com.advising.planner.repository.NotificationDeliveryLogRepository;
+import com.advising.planner.repository.NotificationRepository;
 import com.advising.planner.repository.OpportunityRepository;
 import com.advising.planner.repository.SkillRepository;
 import com.advising.planner.repository.StudentContactMethodRepository;
@@ -26,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Set;
 
 /**
@@ -42,6 +55,11 @@ public class DataSeeder implements CommandLineRunner {
     private final OpportunityRepository opportunityRepository;
     private final StudentCoursePlanRepository studentCoursePlanRepository;
     private final StudentContactMethodRepository studentContactMethodRepository;
+    private final AdvisorSlotRepository advisorSlotRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final AppointmentAuditLogRepository appointmentAuditLogRepository;
+    private final NotificationRepository notificationRepository;
+    private final NotificationDeliveryLogRepository notificationDeliveryLogRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(
@@ -52,6 +70,11 @@ public class DataSeeder implements CommandLineRunner {
             OpportunityRepository opportunityRepository,
             StudentCoursePlanRepository studentCoursePlanRepository,
             StudentContactMethodRepository studentContactMethodRepository,
+            AdvisorSlotRepository advisorSlotRepository,
+            AppointmentRepository appointmentRepository,
+            AppointmentAuditLogRepository appointmentAuditLogRepository,
+            NotificationRepository notificationRepository,
+            NotificationDeliveryLogRepository notificationDeliveryLogRepository,
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.skillRepository = skillRepository;
@@ -60,6 +83,11 @@ public class DataSeeder implements CommandLineRunner {
         this.opportunityRepository = opportunityRepository;
         this.studentCoursePlanRepository = studentCoursePlanRepository;
         this.studentContactMethodRepository = studentContactMethodRepository;
+        this.advisorSlotRepository = advisorSlotRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.appointmentAuditLogRepository = appointmentAuditLogRepository;
+        this.notificationRepository = notificationRepository;
+        this.notificationDeliveryLogRepository = notificationDeliveryLogRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -71,6 +99,7 @@ public class DataSeeder implements CommandLineRunner {
         User defaultStudent = seedStudent(defaultAdvisor);
         seedAcademicAndCareerCatalog();
         seedStudentPlannerData(defaultStudent);
+        seedAdvisingSlotsAndSampleAppointment(defaultAdvisor, defaultStudent);
     }
 
     private void seedAdmin() {
@@ -322,6 +351,111 @@ public class DataSeeder implements CommandLineRunner {
                     null
             );
             studentContactMethodRepository.save(primaryEmail);
+        }
+    }
+
+    private void seedAdvisingSlotsAndSampleAppointment(User advisor, User student) {
+        if (advisor == null || student == null) {
+            return;
+        }
+        if (advisorSlotRepository.countByAdvisor(advisor) == 0) {
+            ZonedDateTime baseDate = ZonedDateTime.now(ZoneOffset.UTC)
+                    .withHour(10)
+                    .withMinute(0)
+                    .withSecond(0)
+                    .withNano(0);
+
+            AdvisorSlot slot1 = new AdvisorSlot(advisor, baseDate.plusDays(1), baseDate.plusDays(1).plusMinutes(30), "Room B-204");
+            slot1.setBooked(true);
+            slot1 = advisorSlotRepository.save(slot1);
+
+            advisorSlotRepository.save(new AdvisorSlot(
+                    advisor,
+                    baseDate.plusDays(2).withHour(14),
+                    baseDate.plusDays(2).withHour(14).plusMinutes(30),
+                    "https://meet.google.com/edupath-cs-advising"
+            ));
+            advisorSlotRepository.save(new AdvisorSlot(
+                    advisor,
+                    baseDate.plusDays(3).withHour(11),
+                    baseDate.plusDays(3).withHour(11).plusMinutes(30),
+                    "Room B-204"
+            ));
+            advisorSlotRepository.save(new AdvisorSlot(
+                    advisor,
+                    baseDate.plusDays(5).withHour(15),
+                    baseDate.plusDays(5).withHour(15).plusMinutes(30),
+                    "https://meet.google.com/edupath-cs-advising"
+            ));
+            advisorSlotRepository.save(new AdvisorSlot(
+                    advisor,
+                    baseDate.plusDays(6).withHour(9),
+                    baseDate.plusDays(6).withHour(9).plusMinutes(30),
+                    "Room B-204"
+            ));
+
+            if (appointmentRepository.countByAdvisor(advisor) == 0) {
+                ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+                Appointment confirmedSample = new Appointment(
+                        student,
+                        advisor,
+                        slot1,
+                        AppointmentStatus.CONFIRMED,
+                        "Semester 4 Course Selection & Career Alignment",
+                        "Discuss CS301 Backend Web Development and summer internship readiness.",
+                        "Looking forward to reviewing your Spring Boot track.",
+                        now.minusHours(2)
+                );
+                confirmedSample = appointmentRepository.save(confirmedSample);
+
+                appointmentAuditLogRepository.save(new AppointmentAuditLog(
+                        confirmedSample,
+                        student.getEmail(),
+                        null,
+                        AppointmentStatus.PENDING,
+                        "Student requested advising appointment.",
+                        now.minusHours(2)
+                ));
+                appointmentAuditLogRepository.save(new AppointmentAuditLog(
+                        confirmedSample,
+                        advisor.getEmail(),
+                        AppointmentStatus.PENDING,
+                        AppointmentStatus.CONFIRMED,
+                        "Looking forward to reviewing your Spring Boot track.",
+                        now.minusHours(1)
+                ));
+
+                if (notificationRepository.count() == 0) {
+                    notificationRepository.save(new Notification(
+                            student,
+                            "Advising Session Confirmed",
+                            "Your session 'Semester 4 Course Selection & Career Alignment' with Dr. Sarah Jenkins is confirmed in Room B-204.",
+                            "/student/advising",
+                            false,
+                            now.minusHours(1)
+                    ));
+                }
+                if (notificationDeliveryLogRepository.count() == 0) {
+                    notificationDeliveryLogRepository.save(new NotificationDeliveryLog(
+                            student.getEmail(),
+                            "IN_APP",
+                            student.getEmail(),
+                            "Advising Session Confirmed",
+                            "Confirmed session with Dr. Sarah Jenkins in Room B-204.",
+                            "SENT",
+                            now.minusHours(1)
+                    ));
+                    notificationDeliveryLogRepository.save(new NotificationDeliveryLog(
+                            student.getEmail(),
+                            "EMAIL",
+                            student.getEmail(),
+                            "Advising Session Confirmed",
+                            "Your advising appointment with Dr. Sarah Jenkins has been confirmed.",
+                            "SIMULATED_SENT",
+                            now.minusHours(1)
+                    ));
+                }
+            }
         }
     }
 

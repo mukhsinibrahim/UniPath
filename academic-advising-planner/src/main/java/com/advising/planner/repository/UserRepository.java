@@ -1,5 +1,6 @@
 package com.advising.planner.repository;
 
+import com.advising.planner.model.AcademicPlanStatus;
 import com.advising.planner.model.Role;
 import com.advising.planner.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,4 +25,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByAssignedAdvisor_Id(Long advisorId);
 
     List<User> findByTargetCareer_Id(Long careerPathId);
+
+    List<User> findByAssignedAdvisorOrderByFullNameAsc(User advisor);
+
+    long countByAssignedAdvisorAndPlanStatus(User advisor, AcademicPlanStatus status);
 }

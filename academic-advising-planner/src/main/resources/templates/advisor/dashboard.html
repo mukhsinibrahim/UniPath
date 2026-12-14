@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Advisor Workspace | Academic Advising &amp; Career Path Planner</title>
+    <title>Advisor Workspace | EduPath</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -30,18 +30,21 @@
                         <span th:text="${currentUser.email}">advisor@portal.edu</span>
                     </div>
                 </div>
-                <span class="badge badge-role">Academic Advisor</span>
+                <div class="toolbar-actions">
+                    <a th:href="@{/advisor/students}" class="btn btn-secondary">Review Student Plans</a>
+                    <a th:href="@{/advisor/appointments}" class="btn btn-primary">Manage Appointments</a>
+                </div>
             </section>
 
-            <!-- Advisor KPI Cards -->
+            <!-- 4 Advisor KPI Cards -->
             <section class="kpi-grid" aria-label="Advisor Summary Metrics">
                 <article class="card kpi-card">
                     <div class="kpi-header">
-                        <span class="kpi-label">Active Advisees</span>
-                        <span class="badge badge-approved">Live Count</span>
+                        <span class="kpi-label">Assigned Students</span>
+                        <span class="badge badge-approved">Active Cohort</span>
                     </div>
-                    <div class="kpi-value" th:text="${studentCount}">1</div>
-                    <div class="kpi-sub">Registered students in portal</div>
+                    <div class="kpi-value" th:text="${dashboard.assignedStudentsCount}">1</div>
+                    <div class="kpi-sub">Advisees linked to your caseload</div>
                 </article>
 
                 <article class="card kpi-card">
@@ -49,80 +52,92 @@
                         <span class="kpi-label">Plans Awaiting Review</span>
                         <span class="badge badge-pending">Pending</span>
                     </div>
-                    <div class="kpi-value">4</div>
-                    <div class="kpi-sub">Milestone 2 workflow queue</div>
+                    <div class="kpi-value" th:text="${dashboard.plansAwaitingReviewCount}">0</div>
+                    <div class="kpi-sub">Submitted for advisor approval</div>
                 </article>
 
                 <article class="card kpi-card">
                     <div class="kpi-header">
-                        <span class="kpi-label">Upcoming Appointments</span>
-                        <span class="badge badge-role">This Week</span>
+                        <span class="kpi-label">Upcoming Sessions</span>
+                        <span class="badge badge-role">Scheduled</span>
                     </div>
-                    <div class="kpi-value">3</div>
-                    <div class="kpi-sub">Milestone 3 scheduling module</div>
+                    <div class="kpi-value" th:text="${dashboard.upcomingSessionsCount}">1</div>
+                    <div class="kpi-sub">Pending or confirmed meetings</div>
                 </article>
 
                 <article class="card kpi-card">
                     <div class="kpi-header">
-                        <span class="kpi-label">Career Track Alerts</span>
-                        <span class="badge badge-career">Career Sync</span>
+                        <span class="kpi-label">Dispatched Notifications</span>
+                        <span class="badge badge-career">Outbox</span>
                     </div>
-                    <div class="kpi-value-sm kpi-career-value">92% Alignment</div>
-                    <div class="kpi-sub">Across assigned cohort</div>
+                    <div class="kpi-value" th:text="${dashboard.dispatchedNotificationsCount}">2</div>
+                    <div class="kpi-sub">Multi-channel alerts recorded</div>
                 </article>
             </section>
 
-            <!-- Milestone 2 & 3 Placeholder Sections -->
-            <section id="advisees" class="two-col-grid">
+            <!-- Quick Action Panels -->
+            <section class="two-col-grid">
                 <article class="card">
                     <div class="section-header">
                         <div>
-                            <h3 class="section-title">Advisee Study Plan Review Queue</h3>
-                            <p class="section-subtitle">Approve or request revisions on student semester plans (Milestone 2)</p>
+                            <h3 class="section-title">Plans Needing Attention</h3>
+                            <p class="section-subtitle">Pending approval or revision follow-ups from your advisees</p>
                         </div>
-                        <span class="badge badge-pending">Placeholder</span>
+                        <a th:href="@{/advisor/students}" class="btn btn-secondary btn-sm">Open Roster</a>
                     </div>
-                    <div class="placeholder-list">
-                        <div class="placeholder-item">
+
+                    <div class="placeholder-list" th:if="${!#lists.isEmpty(dashboard.pendingPlanStudents)}">
+                        <div class="placeholder-item" th:each="stu : ${dashboard.pendingPlanStudents}">
                             <div>
-                                <div class="placeholder-item-title">Alex Rivera (CS-2026-001)</div>
-                                <div class="placeholder-item-sub">BSc Computer Science &bull; Year 2 &bull; Fall Plan</div>
+                                <div class="placeholder-item-title">
+                                    <span th:text="${stu.fullName}">Alex Rivera</span>
+                                    (<span th:text="${stu.registrationNumber}">CS-2026-001</span>)
+                                </div>
+                                <div class="placeholder-item-sub">
+                                    <span th:text="${stu.program}">BSc Computer Science</span> &bull;
+                                    <span th:text="${stu.targetCareerTitle}">Backend Software Engineer</span>
+                                </div>
                             </div>
-                            <span class="badge badge-pending">Awaiting Review</span>
+                            <span class="badge"
+                                  th:classappend="${stu.planStatus.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending'"
+                                  th:text="${stu.planStatusLabel}">Pending Approval</span>
                         </div>
-                        <div class="placeholder-item">
-                            <div>
-                                <div class="placeholder-item-title">Cohort Degree Audit Sync</div>
-                                <div class="placeholder-item-sub">Automated prerequisite verification ready in Milestone 2</div>
-                            </div>
-                            <span class="badge badge-role">Scheduled</span>
-                        </div>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(dashboard.pendingPlanStudents)}">
+                        No plans are awaiting review right now. Visit <a th:href="@{/advisor/students}">Assigned Students</a> to inspect all advisee plans.
                     </div>
                 </article>
 
-                <article id="appointments" class="card">
+                <article class="card">
                     <div class="section-header">
                         <div>
-                            <h3 class="section-title">Upcoming Advising Appointments</h3>
-                            <p class="section-subtitle">Manage office hours and 1-on-1 student meetings (Milestone 3)</p>
+                            <h3 class="section-title">Upcoming Advising Sessions</h3>
+                            <p class="section-subtitle">Next scheduled 1-on-1 student consultations</p>
                         </div>
-                        <span class="badge badge-role">Placeholder</span>
+                        <a th:href="@{/advisor/appointments}" class="btn btn-secondary btn-sm">View Schedule</a>
                     </div>
-                    <div class="placeholder-list">
-                        <div class="placeholder-item">
+
+                    <div class="placeholder-list" th:if="${!#lists.isEmpty(dashboard.upcomingAppointments)}">
+                        <div class="placeholder-item" th:each="appt : ${dashboard.upcomingAppointments}">
                             <div>
-                                <div class="placeholder-item-title">Thu, Oct 22 &bull; 10:30 AM</div>
-                                <div class="placeholder-item-sub">Alex Rivera &mdash; Career Track Alignment</div>
+                                <div class="placeholder-item-title"
+                                     th:text="${#temporals.format(appt.startTimeUtc, 'EEE, dd MMM • HH:mm') + ' UTC'}">
+                                    Tue, 15 Dec • 10:00 UTC
+                                </div>
+                                <div class="placeholder-item-sub">
+                                    <strong th:text="${appt.studentName}">Alex Rivera</strong> &mdash;
+                                    <span th:text="${appt.meetingAgenda}">Semester 4 Course Selection</span>
+                                </div>
                             </div>
-                            <span class="badge badge-approved">Confirmed</span>
+                            <span class="badge"
+                                  th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-approved' : ' badge-pending'"
+                                  th:text="${appt.statusLabel}">Confirmed</span>
                         </div>
-                        <div class="placeholder-item">
-                            <div>
-                                <div class="placeholder-item-title">Fri, Oct 23 &bull; 02:00 PM</div>
-                                <div class="placeholder-item-sub">Open Advising Slot</div>
-                            </div>
-                            <span class="badge badge-career">Available</span>
-                        </div>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(dashboard.upcomingAppointments)}">
+                        No upcoming advising sessions scheduled. Publish open slots on the <a th:href="@{/advisor/appointments}">Appointments</a> page.
                     </div>
                 </article>
             </section>

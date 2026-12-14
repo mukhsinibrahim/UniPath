@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Opportunity Board | EduPath</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <!-- Dynamic JPA Specification Filter Bar -->
+            <section class="card" aria-label="Filter Opportunities">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title">Dynamic Opportunity Board</h2>
+                        <p class="section-subtitle">Filter internships, projects, and research roles by keyword, type, location, and your earned skills</p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(opportunities) + ' Opportunities'}">3 Opportunities</span>
+                </div>
+
+                <form th:action="@{/student/opportunities}" method="get" class="filter-bar-form">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="oppKeyword" class="form-label">Keyword</label>
+                        <input id="oppKeyword"
+                               type="search"
+                               name="q"
+                               class="form-control"
+                               th:value="${keyword}"
+                               placeholder="Title or organization...">
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="oppTypeFilter" class="form-label">Type</label>
+                        <select id="oppTypeFilter" name="type" class="form-control">
+                            <option value="">All Types</option>
+                            <option th:each="t : ${opportunityTypes}"
+                                    th:value="${t}"
+                                    th:selected="${selectedType == t}"
+                                    th:text="${t}">INTERNSHIP</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="oppLocFilter" class="form-label">Location</label>
+                        <input id="oppLocFilter"
+                               type="text"
+                               name="location"
+                               class="form-control"
+                               th:value="${locationFilter}"
+                               placeholder="Remote, Arusha...">
+                    </div>
+
+                    <label class="consent-check-row" style="height: 38px; padding: 0 12px; align-items: center;">
+                        <input type="checkbox" name="matchedOnly" value="true" th:checked="${matchedOnly}">
+                        <span>Matches My Skills</span>
+                    </label>
+
+                    <div class="toolbar-actions">
+                        <button type="submit" class="btn btn-primary">Filter</button>
+                        <a th:href="@{/student/opportunities}" class="btn btn-secondary">Reset</a>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Opportunity Cards Grid -->
+            <section aria-label="Filtered Opportunities">
+                <div class="opportunity-grid" th:if="${!#lists.isEmpty(opportunities)}">
+                    <article class="card opportunity-card" th:each="opp : ${opportunities}">
+                        <div>
+                            <div class="career-card-header">
+                                <div>
+                                    <h3 class="career-card-title" th:text="${opp.title}">Backend Software Engineering Intern</h3>
+                                    <div class="opportunity-meta-line" style="margin-top: 4px;">
+                                        <strong th:text="${opp.organization}">NMB Bank Digital Innovation Lab</strong>
+                                    </div>
+                                </div>
+                                <span class="badge"
+                                      th:classappend="${opp.type.name() == 'INTERNSHIP'} ? ' badge-approved' : (${opp.type.name() == 'RESEARCH'} ? ' badge-career' : ' badge-role')"
+                                      th:text="${opp.typeLabel}">Internship</span>
+                            </div>
+
+                            <div class="opportunity-meta-line" style="margin-top: 10px;">
+                                <span>Location: <strong th:text="${opp.location}">Arusha / Hybrid</strong></span>
+                                <span class="meta-divider">&bull;</span>
+                                <span>Deadline:
+                                    <strong th:text="${opp.deadline != null ? #temporals.format(opp.deadline, 'dd MMM yyyy') : 'Rolling'}">14 Feb 2027</strong>
+                                </span>
+                            </div>
+
+                            <div style="margin-top: 12px;">
+                                <div class="readiness-bar-header">
+                                    <span>Skill Match</span>
+                                    <span th:text="${opp.skillMatchPercent + '%'}">67%</span>
+                                </div>
+                                <div class="progress-bar-track">
+                                    <div class="progress-bar-fill"
+                                         th:style="${'width: ' + opp.skillMatchPercent + '%;'}"></div>
+                                </div>
+                            </div>
+
+                            <div class="career-meta-block" style="margin-top: 12px;">
+                                <span class="career-meta-label">Required Skills</span>
+                                <div class="pill-group">
+                                    <span class="pill pill-skill-acquired"
+                                          th:each="sk : ${opp.matchedSkills}"
+                                          th:text="${sk}">Java</span>
+                                    <span class="pill pill-skill-missing"
+                                          th:each="sk : ${opp.missingSkills}"
+                                          th:text="${sk}">Spring Boot</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="career-card-footer">
+                            <span class="badge"
+                                  th:classappend="${opp.skillMatchPercent >= 70} ? ' badge-approved' : ' badge-pending'"
+                                  th:text="${opp.skillMatchPercent + '% Skill Fit'}">67% Skill Fit</span>
+
+                            <button type="button"
+                                    class="btn btn-primary btn-sm"
+                                    th:attr="data-modal-open=${'oppModal-' + opp.id}">Apply / View Details</button>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="card empty-state" th:if="${#lists.isEmpty(opportunities)}">
+                    No opportunities match your current filters. Try clearing your keyword or unchecking <strong>Matches My Skills</strong>.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Scrollable Opportunity Details Modals -->
+<div th:each="opp : ${opportunities}"
+     th:id="${'oppModal-' + opp.id}"
+     class="modal-overlay"
+     aria-hidden="true"
+     role="dialog"
+     aria-modal="true"
+     th:attr="aria-labelledby=${'oppModalTitle-' + opp.id}">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3 th:id="${'oppModalTitle-' + opp.id}" class="modal-title" th:text="${opp.title}">Opportunity Title</h3>
+                <div class="section-subtitle" th:text="${opp.organization + ' • ' + opp.location}">Organization</div>
+            </div>
+            <button type="button"
+                    class="modal-close"
+                    th:attr="data-modal-close=${'oppModal-' + opp.id}"
+                    aria-label="Close">&times;</button>
+        </div>
+
+        <div class="modal-body">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
+                <span class="badge badge-role" th:text="${opp.typeLabel}">Internship</span>
+                <span class="badge badge-career" th:text="${opp.skillMatchPercent + '% Skill Match'}">67% Skill Match</span>
+                <span class="badge badge-pending"
+                      th:text="${'Deadline: ' + (opp.deadline != null ? #temporals.format(opp.deadline, 'dd MMM yyyy') : 'Open')}">Deadline</span>
+            </div>
+
+            <div class="career-meta-block">
+                <span class="career-meta-label">Description &amp; Scope</span>
+                <p style="font-size: 13.5px; color: var(--color-text-main); line-height: 1.6;"
+                   th:text="${opp.description}">Full opportunity description.</p>
+            </div>
+
+            <div class="career-meta-block" style="margin-top: 14px;">
+                <span class="career-meta-label">Matched Skills You Have</span>
+                <div class="pill-group" th:if="${!#lists.isEmpty(opp.matchedSkills)}">
+                    <span class="pill pill-skill-acquired" th:each="sk : ${opp.matchedSkills}" th:text="${sk}">Java</span>
+                </div>
+                <span class="section-subtitle" th:if="${#lists.isEmpty(opp.matchedSkills)}">None of the required skills acquired yet.</span>
+            </div>
+
+            <div class="career-meta-block" style="margin-top: 12px;">
+                <span class="career-meta-label">Skills to Develop</span>
+                <div class="pill-group" th:if="${!#lists.isEmpty(opp.missingSkills)}">
+                    <span class="pill pill-skill-missing" th:each="sk : ${opp.missingSkills}" th:text="${sk}">Spring Boot</span>
+                </div>
+                <span class="section-subtitle" th:if="${#lists.isEmpty(opp.missingSkills)}">You cover all listed skills!</span>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button"
+                    class="btn btn-secondary"
+                    th:attr="data-modal-close=${'oppModal-' + opp.id}">Close</button>
+            <a th:if="${opp.applicationUrl != null and !#strings.isEmpty(opp.applicationUrl)}"
+               th:href="${opp.applicationUrl}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="btn btn-primary">Apply on Partner Portal</a>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>
