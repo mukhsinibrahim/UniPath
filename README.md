@@ -12,7 +12,7 @@ EduPath is a modern university advising and career-readiness platform built with
 - **Framework:** Spring Boot 4.2.0
 - **Security:** Spring Security (BCrypt password hashing & role-based access control)
 - **Persistence:** Spring Data JPA / Hibernate
-- **Templating & UI:** Thymeleaf + Centralized CSS (`Inter` typography)
+- **Templating & UI:** Thymeleaf + Centralized CSS (`Inter` typography) + Chart.js 4
 - **Database:** MySQL
 - **Build Tool:** Maven (Maven Wrapper `mvnw`)
 
@@ -43,7 +43,10 @@ Ensure the following tools are installed and running before starting the applica
    ```
 
 3. **Configure your MySQL password:**
-   Update `YOUR_MYSQL_PASSWORD` in `academic-advising-planner/src/main/resources/application.properties` (or set the `DB_PASSWORD` environment variable in PowerShell before running the app).
+   `academic-advising-planner/src/main/resources/application.properties` uses `DB_PASSWORD` (defaulting to `1234`). Override it in PowerShell if your local MySQL `root` password differs:
+   ```powershell
+   $env:DB_PASSWORD="your_mysql_password"
+   ```
 
 4. **Navigate into the inner project folder and run the application:**
    ```powershell
@@ -72,23 +75,32 @@ On startup, `DataSeeder` automatically creates three demo accounts if they do no
 - **3 Career Paths:** Backend Software Engineer, Data Analyst, and Cybersecurity Specialist.
 - **3 Opportunities:** 2 Internships and 1 Research/Capstone Project.
 
+**Seeded Student Academic History (`student@portal.edu`):**
+- **Course Plan (Semesters 1–4):** `CS101` (Completed, Grade `A`), `CS205` (Completed, Grade `B+`), `CS201` (In Progress), and `CS210` (Planned) — yielding a **3.75 GPA**, **6 / 120 earned credits**, and **DRAFT** plan status.
+- **Target Career:** `Backend Software Engineer` (**75% skill match**; missing `Spring Boot`).
+- **Contact Channel:** Verified primary `EMAIL` contact (`student@portal.edu`).
+
 ---
 
-## Implemented Features (Milestones 1 & 2)
+## Implemented Features (Milestones 1–3)
 
-- **Role-Based Authentication & Security:** Form login, BCrypt password hashing, student self-registration, route-level access control, and `@EnableMethodSecurity` with `@PreAuthorize("hasRole('ADMIN')")` protecting all Admin services and controllers.
-- **DTO-Driven Admin Management Screens:**
+- **Role-Based Authentication, Ownership & Error Handling:** Form login, BCrypt password hashing, student self-registration, route-level access control (`/student/**`, `/api/student/**`, `/advisor/**`, `/admin/**`), `@EnableMethodSecurity` with `@PreAuthorize("hasRole('ADMIN')")` and `@PreAuthorize("hasRole('STUDENT')")`, service-layer ownership checks (`Principal` / `SecurityContextHolder`), and a custom Workday-styled `error.html` page.
+- **DTO-Driven Admin Management Screens (Milestone 2):**
   - `/admin/dashboard` — Live KPI cards (Students, Advisors, Courses, Career Paths), quick actions, and account directory.
   - `/admin/courses` — Course catalog CRUD with search, duplicate-code/self-prerequisite/cycle validation, and a collapsible **Manage Skills** drawer with safe in-use deletion checks.
   - `/admin/careers` — Career Path CRUD with demand levels, salary benchmarks, required skills, and recommended courses.
   - `/admin/opportunities` — Internship, Project, and Research opportunity CRUD with deadlines and required skill tags.
   - `/admin/users` — Tabbed **Advisors** (create advisor accounts with `ROLE_ADVISOR` enforced server-side) and **Students** (inline advisor assignment) management.
+- **DTO-Driven Student Portal & Analytics (Milestone 3):**
+  - `/student/dashboard` & `GET /api/student/progress` — Workday-style "Awaiting Your Action" banner (plan status, advisor feedback, and unverified contact alerts), 4 live KPI cards (Cumulative GPA, Credits Earned, Target Career & Skill Match %, Advising Status), and **Chart.js** visualizations (**Degree Credits Doughnut** and **Career Skill Readiness Horizontal Bar**).
+  - `/student/planner` & `POST /api/student/what-if` — Multi-semester degree roadmap (Semesters 1–8), prerequisite and duplicate validation, plan submission (`PENDING_APPROVAL`) with automatic reset to `DRAFT` when edited after approval, filterable course catalog, and a read-only **Java Streams "What-If" Scenario Simulator** modal.
+  - `/student/profile` — Academic transcript & GPA points table, opted-in multi-channel contact preferences (`PHONE_SMS`, `WHATSAPP`, `EMAIL`) with 6-digit demo OTP verification, active toggle/delete controls, and a BCrypt change-password form.
 
 ---
 
 ## Running Automated Tests
 
-Run the full integration test suite (uses H2 in MySQL compatibility mode):
+Run the full integration test suite (`AcademicAdvisingPlannerApplicationTests`, `Milestone1IntegrationTests`, `Milestone2IntegrationTests`, and `Milestone3IntegrationTests` — 29 tests total, using H2 in MySQL compatibility mode):
 
 ```powershell
 cd academic-advising-planner
@@ -101,6 +113,6 @@ cd academic-advising-planner
 
 - [x] Milestone 1: Role-Based Authentication, MySQL Setup & Workday-Style Base UI
 - [x] Milestone 2: Admin Management (Courses, Prerequisites, Career Paths, Opportunities, Advisors)
-- [ ] Milestone 3: Student Interactive Degree Planner & GPA Tracker
+- [x] Milestone 3: Student Interactive Degree Planner, Progress Analytics (Chart.js), What-If Simulator & Contact Preferences
 - [ ] Milestone 4: Career Path Explorer & Advising Appointments
 - [ ] Milestone 5: Final Polish & Cloud Deployment

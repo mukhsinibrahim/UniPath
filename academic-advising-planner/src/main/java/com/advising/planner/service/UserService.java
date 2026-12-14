@@ -1,6 +1,7 @@
 package com.advising.planner.service;
 
 import com.advising.planner.dto.StudentRegistrationDto;
+import com.advising.planner.model.AcademicPlanStatus;
 import com.advising.planner.model.Role;
 import com.advising.planner.model.User;
 import com.advising.planner.repository.UserRepository;
@@ -53,6 +54,8 @@ public class UserService {
         student.setRegistrationNumber(dto.getRegistrationNumber().trim());
         student.setProgram(dto.getProgram().trim());
         student.setCurrentYear(dto.getCurrentYear());
+        student.setPlanStatus(AcademicPlanStatus.DRAFT);
+        student.setRequiredCredits(120);
 
         return userRepository.save(student);
     }

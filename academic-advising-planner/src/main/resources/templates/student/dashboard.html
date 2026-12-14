@@ -32,11 +32,15 @@
                         <span th:text="${currentUser.currentYear != null ? 'Year ' + currentUser.currentYear : 'Year 1'}">Year 2</span>
                     </div>
                 </div>
-                <span class="badge badge-approved">Active Enrollment</span>
+                <span class="badge"
+                      th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                      th:text="${'Plan: ' + (dashboard?.planStatusLabel ?: 'Draft')}">Plan: Draft</span>
             </section>
 
             <!-- Workday-Style Awaiting Your Action Banner -->
-            <section class="action-banner" aria-label="Awaiting Your Action">
+            <section class="action-banner"
+                     th:classappend="${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' action-banner-warning' : ''"
+                     aria-label="Awaiting Your Action">
                 <div class="action-banner-content">
                     <div class="action-banner-icon" aria-hidden="true">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -46,185 +50,336 @@
                         </svg>
                     </div>
                     <div>
-                        <div class="action-banner-title">Awaiting Your Action (2 Pending Tasks)</div>
+                        <div class="action-banner-title">
+                            Awaiting Your Action
+                            <span th:if="${dashboard.pendingActionCount > 0}"
+                                  th:text="${'(' + dashboard.pendingActionCount + ' Action' + (dashboard.pendingActionCount > 1 ? 's' : '') + ')'}">(2 Actions)</span>
+                            <span th:if="${dashboard.pendingActionCount == 0}"
+                                  th:text="${'— Plan Status: ' + (dashboard?.planStatusLabel ?: 'Draft')}">— Plan Status: Approved</span>
+                        </div>
                         <p class="action-banner-desc">
-                            Review your Fall Semester course roadmap and confirm your Target Career Track prior to advisor sign-off.
+                            <span th:if="${dashboard?.planStatus?.name() == 'DRAFT'}">
+                                Your degree plan is currently in <strong>Draft</strong>. Review your upcoming semesters and submit it to
+                                <span th:text="${dashboard?.assignedAdvisorName ?: 'Pending Assignment'}">Dr. Sarah Jenkins</span> for approval.
+                            </span>
+                            <span th:if="${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'}">
+                                Your degree plan is <strong>Pending Approval</strong> from
+                                <span th:text="${dashboard?.assignedAdvisorName ?: 'Pending Assignment'}">Dr. Sarah Jenkins</span>.
+                            </span>
+                            <span th:if="${dashboard?.planStatus?.name() == 'APPROVED'}">
+                                Your academic degree plan is <strong>Approved</strong>. Keep tracking your coursework and career skill milestones.
+                            </span>
+                            <span th:if="${dashboard?.planStatus?.name() == 'NEEDS_REVISION'}">
+                                <strong>Needs Revision:</strong>
+                                <span th:text="${!#strings.isEmpty(dashboard.advisorFeedback) ? dashboard.advisorFeedback : 'Your advisor requested updates to your course roadmap.'}">Advisor feedback</span>
+                            </span>
+                        </p>
+                        <p class="action-banner-desc"
+                           th:if="${dashboard.hasUnverifiedPhoneOrWhatsApp or !dashboard.hasPhoneOrWhatsApp}"
+                           style="margin-top: 4px;">
+                            <strong style="color: var(--status-pending-text);">Contact Alert:</strong>
+                            <span th:if="${dashboard.hasUnverifiedPhoneOrWhatsApp}">
+                                You have an unverified Phone/WhatsApp channel. Verify your OTP code to receive SMS &amp; WhatsApp advising reminders.
+                            </span>
+                            <span th:if="${!dashboard.hasPhoneOrWhatsApp}">
+                                Add &amp; verify a Phone (SMS) or WhatsApp channel in Contact Preferences to enable instant advising alerts.
+                            </span>
                         </p>
                     </div>
                 </div>
-                <a href="#degree-planner" class="btn btn-primary">Review Tasks</a>
+                <div class="toolbar-actions">
+                    <a th:href="@{/student/planner}" class="btn btn-primary">Open Degree Planner</a>
+                    <a th:if="${dashboard.hasUnverifiedPhoneOrWhatsApp or !dashboard.hasPhoneOrWhatsApp}"
+                       th:href="@{/student/profile#contacts}"
+                       class="btn btn-secondary">Verify Contact</a>
+                </div>
             </section>
 
-            <!-- 4 KPI Cards -->
+            <!-- 4 Live KPI Cards -->
             <section class="kpi-grid" aria-label="Academic Summary Metrics">
-                <!-- KPI 1: GPA -->
+                <!-- KPI 1: Cumulative GPA -->
                 <article class="card kpi-card">
                     <div class="kpi-header">
                         <span class="kpi-label">Cumulative GPA</span>
-                        <span class="badge badge-approved">Good Standing</span>
+                        <span class="badge"
+                              th:classappend="${dashboard.cumulativeGpa >= 3.0} ? ' badge-approved' : (${dashboard.gradedCredits == 0} ? ' badge-role' : ' badge-pending')"
+                              th:text="${dashboard.academicStanding}">Dean's List</span>
                     </div>
-                    <div class="kpi-value">3.68 <span style="font-size: 14px; font-weight: 500; color: var(--color-text-muted);">/ 4.00</span></div>
-                    <div class="kpi-sub">Dean's List eligible &bull; Placeholder metric</div>
+                    <div class="kpi-value">
+                        <span th:text="${#numbers.formatDecimal(dashboard.cumulativeGpa, 1, 2)}">3.75</span>
+                        <span style="font-size: 14px; font-weight: 500; color: var(--color-text-muted);">/ 4.00</span>
+                    </div>
+                    <div class="kpi-sub">
+                        Based on <span th:text="${dashboard.gradedCredits}">6</span> graded credits
+                        (<span th:text="${dashboard.completedCourseCount}">2</span> completed)
+                    </div>
                 </article>
 
-                <!-- KPI 2: Credits Progress Ring Placeholder -->
+                <!-- KPI 2: Credits Earned & Progress Ring -->
                 <article class="card kpi-card">
                     <div class="kpi-header">
-                        <span class="kpi-label">Degree Credits</span>
-                        <span class="badge badge-role">On Track</span>
+                        <span class="kpi-label">Credits Earned</span>
+                        <span class="badge badge-role" th:text="${dashboard.degreeProgressPercent + '% Complete'}">5% Complete</span>
                     </div>
                     <div class="ring-row">
-                        <div class="progress-ring" role="img" aria-label="53 percent credits completed">
+                        <div class="progress-ring" role="img"
+                             th:attr="aria-label=${dashboard.degreeProgressPercent + ' percent credits completed'}">
                             <svg viewBox="0 0 64 64">
                                 <circle class="progress-ring-track" cx="32" cy="32" r="26"></circle>
-                                <circle class="progress-ring-fill" cx="32" cy="32" r="26"></circle>
+                                <circle class="progress-ring-fill"
+                                        cx="32" cy="32" r="26"
+                                        th:style="${'stroke-dashoffset: ' + #numbers.formatDecimal(163.36 - (163.36 * (dashboard?.degreeProgressPercent ?: 0) / 100.0), 1, 2, 'POINT')}"></circle>
                             </svg>
-                            <span class="progress-ring-center">53%</span>
+                            <span class="progress-ring-center" th:text="${dashboard.degreeProgressPercent + '%'}">5%</span>
                         </div>
                         <div>
-                            <div class="kpi-value-sm">64 / 120</div>
-                            <div class="kpi-sub">Credits completed</div>
+                            <div class="kpi-value-sm">
+                                <span th:text="${dashboard.earnedCredits}">6</span> / <span th:text="${dashboard.requiredCredits}">120</span>
+                            </div>
+                            <div class="kpi-sub">
+                                <span th:text="${dashboard.inProgressCredits}">4</span> in progress &bull;
+                                <span th:text="${dashboard.plannedCredits}">3</span> planned
+                            </div>
                         </div>
                     </div>
-                    <div class="kpi-sub">56 credits remaining to graduate</div>
+                    <div class="kpi-sub">
+                        <span th:text="${dashboard.remainingCredits}">107</span> remaining credits to graduate
+                    </div>
                 </article>
 
-                <!-- KPI 3: Target Career -->
+                <!-- KPI 3: Target Career & Skill Match -->
                 <article class="card kpi-card">
                     <div class="kpi-header">
                         <span class="kpi-label">Target Career</span>
-                        <span class="badge badge-career">82% Match</span>
+                        <span class="badge badge-career" th:text="${dashboard.skillMatchPercentage + '% Match'}">75% Match</span>
                     </div>
-                    <div class="kpi-value-sm kpi-career-value">Cloud &amp; Backend Engineer</div>
-                    <div class="kpi-sub">Aligned with Distributed Systems track</div>
+                    <div class="kpi-value-sm kpi-career-value" th:text="${dashboard.targetCareerTitle}">Backend Software Engineer</div>
+                    <div class="kpi-sub">
+                        <span th:text="${#lists.size(dashboard.matchedSkills)}">3</span> matched &bull;
+                        <span th:text="${#lists.size(dashboard.missingSkills)}">1</span> skill gap
+                    </div>
                 </article>
 
-                <!-- KPI 4: Next Appointment -->
+                <!-- KPI 4: Advising Status -->
                 <article class="card kpi-card">
                     <div class="kpi-header">
-                        <span class="kpi-label">Next Appointment</span>
-                        <span class="badge badge-pending">Pending</span>
+                        <span class="kpi-label">Advising Status</span>
+                        <span class="badge"
+                              th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                              th:text="${dashboard?.planStatusLabel ?: 'Draft'}">Draft</span>
                     </div>
-                    <div class="kpi-value-sm">Thu, Oct 22 &bull; 10:30 AM</div>
-                    <div class="kpi-sub">Advisor: Dr. Sarah Jenkins</div>
+                    <div class="kpi-value-sm" th:text="${dashboard.assignedAdvisorName}">Dr. Sarah Jenkins</div>
+                    <div class="kpi-sub">
+                        Core: <strong th:text="${dashboard.coreCredits}">13</strong> cr &bull;
+                        Elective: <strong th:text="${dashboard.electiveCredits}">0</strong> cr
+                    </div>
+                </article>
+            </section>
+
+            <!-- Visual Progress Charts (Chart.js) -->
+            <section class="charts-grid" aria-label="Visual Academic Progress Charts">
+                <article class="card">
+                    <div class="section-header">
+                        <div>
+                            <h3 class="section-title">Degree Credits Breakdown</h3>
+                            <p class="section-subtitle">
+                                Completed vs. In Progress vs. Planned vs. Remaining (<span th:text="${dashboard.requiredCredits}">120</span> credits total)
+                            </p>
+                        </div>
+                        <span class="badge badge-role" id="creditsTotalLabel">
+                            Core <span th:text="${dashboard.coreCredits}">13</span> / Elec <span th:text="${dashboard.electiveCredits}">0</span>
+                        </span>
+                    </div>
+                    <div class="chart-canvas-wrap">
+                        <canvas id="creditsDoughnutChart" aria-label="Degree Credits Doughnut Chart"></canvas>
+                    </div>
+                </article>
+
+                <article class="card">
+                    <div class="section-header">
+                        <div>
+                            <h3 class="section-title">Career Skill Readiness</h3>
+                            <p class="section-subtitle">
+                                Earned &amp; In-Progress skills vs. Missing skills for
+                                <strong th:text="${dashboard.targetCareerTitle}">Backend Software Engineer</strong>
+                            </p>
+                        </div>
+                        <span class="badge badge-career" th:text="${dashboard.skillMatchPercentage + '% Ready'}">75% Ready</span>
+                    </div>
+                    <div class="chart-canvas-wrap chart-canvas-wrap-sm">
+                        <canvas id="skillReadinessChart" aria-label="Career Skill Readiness Horizontal Bar Chart"></canvas>
+                    </div>
+                    <div class="skill-breakdown-row">
+                        <div>
+                            <div class="career-meta-label">Acquired / In Progress</div>
+                            <div class="pill-group" style="margin-top: 6px;" th:if="${!#lists.isEmpty(dashboard.matchedSkills)}">
+                                <span class="pill pill-skill" th:each="s : ${dashboard.matchedSkills}" th:text="${s}">Java</span>
+                            </div>
+                            <span class="section-subtitle" th:if="${#lists.isEmpty(dashboard.matchedSkills)}">None yet</span>
+                        </div>
+                        <div>
+                            <div class="career-meta-label">Missing Career Skills</div>
+                            <div class="pill-group" style="margin-top: 6px;" th:if="${!#lists.isEmpty(dashboard.missingSkills)}">
+                                <span class="pill pill-missing" th:each="s : ${dashboard.missingSkills}" th:text="${s}">Spring Boot</span>
+                            </div>
+                            <span class="section-subtitle" th:if="${#lists.isEmpty(dashboard.missingSkills)}">All required skills covered!</span>
+                        </div>
+                    </div>
                 </article>
             </section>
 
             <!-- Quick Action Cards -->
-            <section id="degree-planner" aria-label="Quick Actions">
+            <section aria-label="Quick Actions">
                 <div class="section-header">
                     <div>
                         <h3 class="section-title">Quick Actions</h3>
-                        <p class="section-subtitle">Manage your academic roadmap, career alignment, and advising sessions</p>
+                        <p class="section-subtitle">Plan your semesters, run What-If career scenarios, and verify alert channels</p>
                     </div>
                 </div>
                 <div class="quick-actions-grid">
-                    <a href="#degree-planner" class="action-card">
+                    <a th:href="@{/student/planner}" class="action-card">
                         <div class="action-card-icon">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
                             </svg>
                         </div>
                         <div class="action-card-title">Degree Planner</div>
-                        <p class="action-card-desc">Build your multi-semester course plan with prerequisite checks (Milestone 2).</p>
+                        <p class="action-card-desc">Organize Semesters 1–8 with live prerequisite validation and submit for advisor review.</p>
                     </a>
 
-                    <a id="career-explorer" href="#career-explorer" class="action-card">
+                    <a th:href="@{/student/planner}" class="action-card">
                         <div class="action-card-icon career">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="12" cy="12" r="10"></circle>
                                 <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
                             </svg>
                         </div>
-                        <div class="action-card-title">Career Path Explorer</div>
-                        <p class="action-card-desc">Compare industry roles, required skills, and recommended electives (Milestone 2).</p>
+                        <div class="action-card-title">What-If Simulator</div>
+                        <p class="action-card-desc">Preview career switches and elective combinations read-only before changing your plan.</p>
                     </a>
 
-                    <a id="advising" href="#advising" class="action-card">
+                    <a th:href="@{/student/profile}" class="action-card">
                         <div class="action-card-icon">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                                <line x1="16" y1="2" x2="16" y2="6"></line>
-                                <line x1="8" y1="2" x2="8" y2="6"></line>
-                                <line x1="3" y1="10" x2="21" y2="10"></line>
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="16" y1="13" x2="8" y2="13"></line>
+                                <line x1="16" y1="17" x2="8" y2="17"></line>
                             </svg>
                         </div>
-                        <div class="action-card-title">Schedule Advising</div>
-                        <p class="action-card-desc">Book a 1-on-1 check-in and submit your study plan for review (Milestone 3).</p>
+                        <div class="action-card-title">Academic Transcript</div>
+                        <p class="action-card-desc">Inspect your completed grades, credit totals, and course-by-course GPA points.</p>
                     </a>
 
-                    <a id="profile" href="#profile" class="action-card">
+                    <a th:href="@{/student/profile#contacts}" class="action-card">
                         <div class="action-card-icon">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                                <circle cx="12" cy="7" r="4"></circle>
+                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path>
                             </svg>
                         </div>
-                        <div class="action-card-title">Academic Profile</div>
+                        <div class="action-card-title">Contact Preferences</div>
                         <p class="action-card-desc">
-                            Email: <span th:text="${currentUser.email}">student@portal.edu</span>
+                            Manage opted-in Phone SMS, WhatsApp, and Email channels with OTP verification.
                         </p>
                     </a>
                 </div>
             </section>
-
-            <!-- Preview Panel for Upcoming Milestones -->
-            <section class="two-col-grid">
-                <article class="card">
-                    <div class="section-header">
-                        <div>
-                            <h3 class="section-title">Degree Plan Milestones</h3>
-                            <p class="section-subtitle">Interactive planner modules unlock in Milestone 2</p>
-                        </div>
-                        <span class="badge badge-role">Preview</span>
-                    </div>
-                    <div class="placeholder-list">
-                        <div class="placeholder-item">
-                            <div>
-                                <div class="placeholder-item-title">Core Foundations &amp; Algorithms</div>
-                                <div class="placeholder-item-sub">32 / 32 Credits Completed</div>
-                            </div>
-                            <span class="badge badge-approved">Approved</span>
-                        </div>
-                        <div class="placeholder-item">
-                            <div>
-                                <div class="placeholder-item-title">Upper-Division Specialization Electives</div>
-                                <div class="placeholder-item-sub">12 / 24 Credits Planned</div>
-                            </div>
-                            <span class="badge badge-pending">Pending Review</span>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="card">
-                    <div class="section-header">
-                        <div>
-                            <h3 class="section-title">Career Readiness Snapshot</h3>
-                            <p class="section-subtitle">Skill gap insights synced with your coursework</p>
-                        </div>
-                        <span class="badge badge-career">Career Track</span>
-                    </div>
-                    <div class="placeholder-list">
-                        <div class="placeholder-item">
-                            <div>
-                                <div class="placeholder-item-title">Java &amp; Spring Boot Architecture</div>
-                                <div class="placeholder-item-sub">Matched by CS-302 Enterprise Systems</div>
-                            </div>
-                            <span class="badge badge-approved">Completed</span>
-                        </div>
-                        <div class="placeholder-item">
-                            <div>
-                                <div class="placeholder-item-title">Distributed Cloud Infrastructure</div>
-                                <div class="placeholder-item-sub">Recommended elective for Spring term</div>
-                            </div>
-                            <span class="badge badge-pending">Planned</span>
-                        </div>
-                    </div>
-                </article>
-            </section>
         </main>
     </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
 <script th:src="@{/js/app.js}"></script>
+<script>
+    (function () {
+        'use strict';
+
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof Chart === 'undefined') {
+                return;
+            }
+
+            fetch('/api/student/progress', {
+                headers: { 'Accept': 'application/json' }
+            })
+            .then(function (resp) {
+                if (!resp.ok) {
+                    throw new Error('Failed to load progress metrics');
+                }
+                return resp.json();
+            })
+            .then(function (data) {
+                var creditsCanvas = document.getElementById('creditsDoughnutChart');
+                if (creditsCanvas) {
+                    new Chart(creditsCanvas, {
+                        type: 'doughnut',
+                        data: {
+                            labels: data.creditLabels,
+                            datasets: [{
+                                data: data.creditValues,
+                                backgroundColor: ['#16A34A', '#2563EB', '#0D9488', '#E2E8F0'],
+                                borderColor: '#FFFFFF',
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '64%',
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        boxWidth: 12,
+                                        padding: 14,
+                                        font: { family: 'Inter, sans-serif', size: 12 }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                var skillCanvas = document.getElementById('skillReadinessChart');
+                if (skillCanvas) {
+                    new Chart(skillCanvas, {
+                        type: 'bar',
+                        data: {
+                            labels: data.skillChartLabels,
+                            datasets: [{
+                                label: 'Skills Count',
+                                data: data.skillChartCounts,
+                                backgroundColor: ['#0D9488', '#F59E0B'],
+                                borderRadius: 6,
+                                barThickness: 26
+                            }]
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: {
+                                    beginAtZero: true,
+                                    ticks: { stepSize: 1, precision: 0 },
+                                    grid: { color: '#F1F5F9' }
+                                },
+                                y: {
+                                    grid: { display: false }
+                                }
+                            },
+                            plugins: {
+                                legend: { display: false }
+                            }
+                        }
+                    });
+                }
+            })
+            .catch(function (err) {
+                console.warn('Progress chart initialization skipped:', err);
+            });
+        });
+    })();
+</script>
 </body>
 </html>

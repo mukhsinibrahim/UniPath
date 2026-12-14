@@ -55,6 +55,21 @@ public class User {
     @JoinColumn(name = "assigned_advisor_id", nullable = true)
     private User assignedAdvisor;
 
+    // Student academic planning fields
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "target_career_id", nullable = true)
+    private CareerPath targetCareer;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = true, length = 30)
+    private AcademicPlanStatus planStatus = AcademicPlanStatus.DRAFT;
+
+    @Column(columnDefinition = "TEXT", nullable = true)
+    private String advisorFeedback;
+
+    @Column(nullable = true)
+    private Integer requiredCredits = 120;
+
     public User() {
     }
 
@@ -143,5 +158,37 @@ public class User {
 
     public void setAssignedAdvisor(User assignedAdvisor) {
         this.assignedAdvisor = assignedAdvisor;
+    }
+
+    public CareerPath getTargetCareer() {
+        return targetCareer;
+    }
+
+    public void setTargetCareer(CareerPath targetCareer) {
+        this.targetCareer = targetCareer;
+    }
+
+    public AcademicPlanStatus getPlanStatus() {
+        return planStatus != null ? planStatus : AcademicPlanStatus.DRAFT;
+    }
+
+    public void setPlanStatus(AcademicPlanStatus planStatus) {
+        this.planStatus = planStatus;
+    }
+
+    public String getAdvisorFeedback() {
+        return advisorFeedback;
+    }
+
+    public void setAdvisorFeedback(String advisorFeedback) {
+        this.advisorFeedback = advisorFeedback;
+    }
+
+    public Integer getRequiredCredits() {
+        return requiredCredits != null ? requiredCredits : 120;
+    }
+
+    public void setRequiredCredits(Integer requiredCredits) {
+        this.requiredCredits = requiredCredits;
     }
 }

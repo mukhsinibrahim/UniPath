@@ -4,9 +4,11 @@ import com.advising.planner.dto.CareerPathDTO;
 import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.Course;
 import com.advising.planner.model.Skill;
+import com.advising.planner.model.User;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.SkillRepository;
+import com.advising.planner.repository.UserRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,14 +29,17 @@ public class CareerPathService {
     private final CareerPathRepository careerPathRepository;
     private final SkillRepository skillRepository;
     private final CourseRepository courseRepository;
+    private final UserRepository userRepository;
 
     public CareerPathService(
             CareerPathRepository careerPathRepository,
             SkillRepository skillRepository,
-            CourseRepository courseRepository) {
+            CourseRepository courseRepository,
+            UserRepository userRepository) {
         this.careerPathRepository = careerPathRepository;
         this.skillRepository = skillRepository;
         this.courseRepository = courseRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -92,6 +97,13 @@ public class CareerPathService {
     public void deleteCareerPath(Long id) {
         CareerPath careerPath = careerPathRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Career path not found with ID: " + id));
+
+        List<User> linkedStudents = userRepository.findByTargetCareer_Id(id);
+        for (User student : linkedStudents) {
+            student.setTargetCareer(null);
+            userRepository.save(student);
+        }
+
         careerPath.getRequiredSkills().clear();
         careerPath.getRecommendedCourses().clear();
         careerPathRepository.delete(careerPath);
