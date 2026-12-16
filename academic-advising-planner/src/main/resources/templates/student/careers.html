@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}"/>
     <title>Career Path Explorer | EduPath</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,9 +38,8 @@
                             <span th:text="${dashboard.targetCareerTitle}">Backend Software Engineer</span>
                         </div>
                         <p class="action-banner-desc">
-                            Skill readiness is calculated from your completed and in-progress courses
-                            (<strong th:text="${dashboard.skillMatchPercentage + '% Match'}">75% Match</strong>).
-                            Switch your target career below to update your personalized course recommendations.
+                            Weighted skill readiness (<strong th:text="${dashboard.skillMatchPercentage + '% Current'}">63% Current</strong>
+                            &bull; <strong th:text="${dashboard.projectedReadinessPercent + '% Projected'}">75% Projected</strong>) counts Completed courses as 100%, In-Progress as 50%, and Planned as Projected.
                         </p>
                     </div>
                 </div>
@@ -52,9 +53,23 @@
                 <div class="section-header">
                     <div>
                         <h2 class="section-title">Career Path Explorer</h2>
-                        <p class="section-subtitle">Green pills indicate acquired or in-progress skills; gray pills highlight remaining skill gaps</p>
+                        <p class="section-subtitle">
+                            <span th:if="${programScoped}" th:text="${'Showing tracks aligned to ' + dashboard.academicProgramName}">Showing program tracks</span>
+                            <span th:unless="${programScoped}">Showing all university career tracks</span>
+                            &bull; Green pills indicate acquired or in-progress skills
+                        </p>
                     </div>
-                    <span class="badge badge-role" th:text="${#lists.size(careers) + ' Career Tracks'}">3 Career Tracks</span>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div class="scope-toggle" role="group" aria-label="Career Path Scope">
+                            <a th:href="@{/student/careers(scope='program')}"
+                               class="scope-toggle-link"
+                               th:classappend="${currentScope == 'program'} ? ' active'">My Program Careers</a>
+                            <a th:href="@{/student/careers(scope='all')}"
+                               class="scope-toggle-link"
+                               th:classappend="${currentScope == 'all'} ? ' active'">All University Careers</a>
+                        </div>
+                        <span class="badge badge-role" th:text="${#lists.size(careers) + ' Career Tracks'}">3 Career Tracks</span>
+                    </div>
                 </div>
 
                 <div class="career-grid" th:if="${!#lists.isEmpty(careers)}">
@@ -79,8 +94,8 @@
 
                             <div style="margin-top: 14px;">
                                 <div class="readiness-bar-header">
-                                    <span>Skill Readiness</span>
-                                    <span th:text="${career.readinessPercent + '%'}">75%</span>
+                                    <span>Weighted Readiness (Projected: <span th:text="${career.projectedReadinessPercent + '%'}">75%</span>)</span>
+                                    <span th:text="${career.readinessPercent + '%'}">63%</span>
                                 </div>
                                 <div class="progress-bar-track">
                                     <div class="progress-bar-fill"
@@ -94,7 +109,11 @@
                                     <span class="pill pill-skill-acquired"
                                           th:each="sk : ${career.acquiredSkills}"
                                           th:text="${sk}"
-                                          title="Acquired or In Progress">Java</span>
+                                          title="Acquired (Completed — 100%)">Java</span>
+                                    <span class="pill pill-skill-progress"
+                                          th:each="sk : ${career.inProgressSkills}"
+                                          th:text="${sk + ' (50%)'}"
+                                          title="In Progress (50% weight)">Data Structures (50%)</span>
                                     <span class="pill pill-skill-missing"
                                           th:each="sk : ${career.missingSkills}"
                                           th:text="${sk}"
@@ -103,12 +122,15 @@
                             </div>
 
                             <div class="career-meta-block" style="margin-top: 12px;"
-                                 th:if="${!#lists.isEmpty(career.recommendedCourseCodes)}">
+                                 th:if="${!#lists.isEmpty(career.recommendedCourses)}">
                                 <span class="career-meta-label">Track Courses</span>
                                 <div class="pill-group">
-                                    <span class="pill pill-prereq"
-                                          th:each="code : ${career.recommendedCourseCodes}"
-                                          th:text="${code}">CS301</span>
+                                    <span class="pill course-code-tip"
+                                          th:each="rc : ${career.recommendedCourses}"
+                                          th:classappend="${rc.inStudentPlan} ? ' pill-skill-acquired' : ' pill-prereq'"
+                                          th:text="${rc.code}"
+                                          th:attr="data-course-name=${rc.title}"
+                                          th:title="${rc.code + ' — ' + rc.title}">CS301</span>
                                 </div>
                             </div>
                         </div>
@@ -153,7 +175,10 @@
                             <div class="career-card-header">
                                 <div>
                                     <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                        <strong th:text="${rec.courseCode}">CS301</strong>
+                                        <strong class="course-code-tip"
+                                                th:text="${rec.courseCode}"
+                                                th:attr="data-course-name=${rec.courseTitle}"
+                                                th:title="${rec.courseCode + ' — ' + rec.courseTitle}">CS301</strong>
                                         <span class="badge badge-role" th:text="${rec.credits + ' cr'}">4 cr</span>
                                         <span class="badge badge-career" th:text="${rec.category}">Elective</span>
                                     </div>
@@ -170,7 +195,11 @@
 
                             <div class="recommendation-prereq-warn" style="margin-top: 8px;" th:if="${!rec.prerequisitesMet}">
                                 <strong>Prerequisites needed first:</strong>
-                                <span th:text="${#strings.listJoin(rec.missingPrerequisites, ', ')}">CS201</span>
+                                <span class="course-code-tip pill pill-prereq"
+                                      th:each="mp : ${rec.missingPrerequisiteBadges}"
+                                      th:text="${mp.code}"
+                                      th:attr="data-course-name=${mp.title}"
+                                      th:title="${mp.code + ' — ' + mp.title}">CS201</span>
                             </div>
                         </div>
 
@@ -195,9 +224,150 @@
                     All available catalog courses are already in your degree plan!
                 </div>
             </section>
+
+            <!-- Hybrid AI Career & Course Co-Pilot Panel -->
+            <section class="card ai-copilot-card" aria-label="AI Career and Course Co-Pilot">
+                <div class="section-header">
+                    <div>
+                        <h2 class="section-title">AI Career &amp; Course Co-Pilot</h2>
+                        <p class="section-subtitle">
+                            Ask personalized questions about your GPA, skill gaps, electives, or career readiness (Gemini AI with instant offline fallback)
+                        </p>
+                    </div>
+                    <span class="badge badge-approved" id="aiCopilotModeBadge">Ready</span>
+                </div>
+
+                <div class="feedback-chips-row" style="margin-bottom: 12px;">
+                    <button type="button" class="feedback-chip js-ai-prompt-chip"
+                            data-prompt="Which elective should I take next semester to close my skill gaps fastest?">
+                        Next best elective
+                    </button>
+                    <button type="button" class="feedback-chip js-ai-prompt-chip"
+                            data-prompt="How can I prepare for an internship with my current GPA and skills?">
+                        Internship readiness plan
+                    </button>
+                    <button type="button" class="feedback-chip js-ai-prompt-chip"
+                            data-prompt="Explain the gap between my current weighted readiness and projected readiness.">
+                        Explain readiness score
+                    </button>
+                </div>
+
+                <div class="ai-copilot-form">
+                    <input type="text"
+                           id="aiCopilotQuestion"
+                           class="form-control"
+                           placeholder="Ask the AI Co-Pilot about your career path, prerequisites, or next semester..."
+                           aria-label="Ask AI Career Co-Pilot">
+                    <button type="button" id="aiCopilotAskBtn" class="btn btn-primary">Ask Co-Pilot</button>
+                </div>
+
+                <div id="aiCopilotOutput" class="ai-copilot-output" style="display: none; margin-top: 14px;">
+                    <div class="ai-copilot-meta">
+                        <strong id="aiCopilotCareerTitle">Target Career</strong>
+                        <span class="section-subtitle" id="aiCopilotGeneratedAt"></span>
+                    </div>
+                    <p id="aiCopilotSummary" class="ai-copilot-summary"></p>
+                    <ul id="aiCopilotActions" class="ai-copilot-actions"></ul>
+                </div>
+            </section>
         </main>
     </div>
 </div>
 <script th:src="@{/js/app.js}"></script>
+<script>
+    (function () {
+        'use strict';
+        document.addEventListener('DOMContentLoaded', function () {
+            var askBtn = document.getElementById('aiCopilotAskBtn');
+            var questionInput = document.getElementById('aiCopilotQuestion');
+            var modeBadge = document.getElementById('aiCopilotModeBadge');
+            var outputBox = document.getElementById('aiCopilotOutput');
+            var summaryEl = document.getElementById('aiCopilotSummary');
+            var actionsEl = document.getElementById('aiCopilotActions');
+            var careerTitleEl = document.getElementById('aiCopilotCareerTitle');
+            var generatedAtEl = document.getElementById('aiCopilotGeneratedAt');
+
+            document.querySelectorAll('.js-ai-prompt-chip').forEach(function (chip) {
+                chip.addEventListener('click', function () {
+                    if (questionInput) {
+                        questionInput.value = chip.getAttribute('data-prompt') || '';
+                        askCoPilot();
+                    }
+                });
+            });
+
+            function resolveCsrf() {
+                var tokenMeta = document.querySelector('meta[name="_csrf"]');
+                var headerMeta = document.querySelector('meta[name="_csrf_header"]');
+                if (tokenMeta && headerMeta) {
+                    return { header: headerMeta.getAttribute('content'), token: tokenMeta.getAttribute('content') };
+                }
+                return null;
+            }
+
+            function askCoPilot() {
+                if (!askBtn || !questionInput) return;
+                askBtn.disabled = true;
+                askBtn.textContent = 'Thinking...';
+                if (modeBadge) modeBadge.textContent = 'Analyzing...';
+
+                var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+                var csrf = resolveCsrf();
+                if (csrf && csrf.token) {
+                    headers[csrf.header] = csrf.token;
+                }
+
+                fetch('/api/student/ai-advice', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ question: questionInput.value })
+                })
+                .then(function (resp) {
+                    if (!resp.ok) throw new Error('Co-Pilot request failed');
+                    return resp.json();
+                })
+                .then(function (data) {
+                    if (modeBadge) modeBadge.textContent = data.modelLabel || data.mode || 'Co-Pilot';
+                    if (careerTitleEl) {
+                        careerTitleEl.textContent = (data.targetCareerTitle || 'Target Career')
+                            + ' (' + (data.weightedReadinessPercent || 0) + '% current / '
+                            + (data.projectedReadinessPercent || 0) + '% projected)';
+                    }
+                    if (generatedAtEl) generatedAtEl.textContent = data.generatedAt || '';
+                    if (summaryEl) summaryEl.textContent = data.summary || '';
+                    if (actionsEl) {
+                        actionsEl.innerHTML = '';
+                        (data.actionItems || []).forEach(function (item) {
+                            var li = document.createElement('li');
+                            li.textContent = item;
+                            actionsEl.appendChild(li);
+                        });
+                    }
+                    if (outputBox) outputBox.style.display = 'block';
+                })
+                .catch(function (err) {
+                    if (modeBadge) modeBadge.textContent = 'Error';
+                    console.warn('AI Co-Pilot error:', err);
+                })
+                .finally(function () {
+                    askBtn.disabled = false;
+                    askBtn.textContent = 'Ask Co-Pilot';
+                });
+            }
+
+            if (askBtn) {
+                askBtn.addEventListener('click', askCoPilot);
+            }
+            if (questionInput) {
+                questionInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        askCoPilot();
+                    }
+                });
+            }
+        });
+    })();
+</script>
 </body>
 </html>

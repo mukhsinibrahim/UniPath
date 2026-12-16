@@ -19,6 +19,7 @@ public class CourseRecommendationDTO {
     private List<String> missingSkillsCovered = new ArrayList<>();
     private boolean prerequisitesMet;
     private List<String> missingPrerequisites = new ArrayList<>();
+    private List<CourseBadgeDTO> missingPrerequisiteBadges = new ArrayList<>();
     private boolean recommendedByCareer;
     private int suggestedSemester;
 
@@ -111,6 +112,14 @@ public class CourseRecommendationDTO {
 
     public void setMissingPrerequisites(List<String> missingPrerequisites) {
         this.missingPrerequisites = missingPrerequisites;
+    }
+
+    public List<CourseBadgeDTO> getMissingPrerequisiteBadges() {
+        return missingPrerequisiteBadges;
+    }
+
+    public void setMissingPrerequisiteBadges(List<CourseBadgeDTO> missingPrerequisiteBadges) {
+        this.missingPrerequisiteBadges = missingPrerequisiteBadges != null ? missingPrerequisiteBadges : new ArrayList<>();
     }
 
     public boolean isRecommendedByCareer() {

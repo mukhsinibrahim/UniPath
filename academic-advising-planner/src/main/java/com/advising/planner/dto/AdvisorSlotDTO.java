@@ -15,6 +15,10 @@ public class AdvisorSlotDTO {
     private ZonedDateTime startTimeUtc;
     private ZonedDateTime endTimeUtc;
     private String locationOrLink;
+    private String meetingPlatform;
+    private String meetingLink;
+    private String meetingId;
+    private String meetingPasscode;
     private boolean booked;
 
     public AdvisorSlotDTO() {
@@ -82,6 +86,38 @@ public class AdvisorSlotDTO {
 
     public void setLocationOrLink(String locationOrLink) {
         this.locationOrLink = locationOrLink;
+    }
+
+    public String getMeetingPlatform() {
+        return meetingPlatform;
+    }
+
+    public void setMeetingPlatform(String meetingPlatform) {
+        this.meetingPlatform = meetingPlatform;
+    }
+
+    public String getMeetingLink() {
+        return meetingLink;
+    }
+
+    public void setMeetingLink(String meetingLink) {
+        this.meetingLink = meetingLink;
+    }
+
+    public String getMeetingId() {
+        return meetingId;
+    }
+
+    public void setMeetingId(String meetingId) {
+        this.meetingId = meetingId;
+    }
+
+    public String getMeetingPasscode() {
+        return meetingPasscode;
+    }
+
+    public void setMeetingPasscode(String meetingPasscode) {
+        this.meetingPasscode = meetingPasscode;
     }
 
     public boolean isBooked() {

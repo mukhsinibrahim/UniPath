@@ -24,18 +24,24 @@
             <!-- Assigned Advisor Card -->
             <section class="action-banner" aria-label="Assigned Academic Advisor">
                 <div class="action-banner-content">
-                    <div class="action-banner-icon" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                            <circle cx="12" cy="7" r="4"></circle>
-                        </svg>
+                    <div class="avatar-circle avatar-lg" aria-hidden="true">
+                        <img th:if="${assignedAdvisor != null and !#strings.isEmpty(assignedAdvisor.avatarUrl)}"
+                             th:src="${assignedAdvisor.avatarUrl}"
+                             th:alt="${assignedAdvisor.fullName}"
+                             class="avatar-img">
+                        <span th:if="${assignedAdvisor == null or #strings.isEmpty(assignedAdvisor.avatarUrl)}"
+                              th:text="${assignedAdvisor != null and !#strings.isEmpty(assignedAdvisor.fullName) ? #strings.substring(assignedAdvisor.fullName, 0, 1).toUpperCase() : 'A'}">S</span>
                     </div>
                     <div th:if="${assignedAdvisor != null}">
                         <div class="action-banner-title">
                             Assigned Academic Advisor:
-                            <span th:text="${assignedAdvisor.fullName}">Dr. Sarah Jenkins</span>
+                            <button type="button"
+                                    class="advisor-trigger-link"
+                                    data-modal-open="advisorQuickViewModal"
+                                    th:text="${assignedAdvisor.fullName}">Dr. Sarah Jenkins</button>
                         </div>
                         <p class="action-banner-desc">
+                            <span th:if="${!#strings.isEmpty(assignedAdvisor.academicRank)}" th:text="${assignedAdvisor.academicRank + ' • '}">Lecturer • </span>
                             <span th:text="${assignedAdvisor.department != null ? assignedAdvisor.department : 'Academic Advising'}">Computer Science</span>
                             &bull;
                             <span th:text="${assignedAdvisor.email}">advisor@portal.edu</span>
@@ -48,8 +54,14 @@
                         </p>
                     </div>
                 </div>
-                <span class="badge badge-approved" th:if="${assignedAdvisor != null}">Advisor Linked</span>
-                <span class="badge badge-pending" th:if="${assignedAdvisor == null}">Unassigned</span>
+                <div class="toolbar-actions">
+                    <button th:if="${assignedAdvisor != null}"
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            data-modal-open="advisorQuickViewModal">View Advisor Profile</button>
+                    <span class="badge badge-approved" th:if="${assignedAdvisor != null}">Advisor Linked</span>
+                    <span class="badge badge-pending" th:if="${assignedAdvisor == null}">Unassigned</span>
+                </div>
             </section>
 
             <!-- Available Advisor Time Slots -->
@@ -70,7 +82,15 @@
                              th:text="${#temporals.format(slot.startTimeUtc, 'HH:mm') + ' - ' + #temporals.format(slot.endTimeUtc, 'HH:mm') + ' UTC'}">
                             14:00 - 14:30 UTC
                         </div>
-                        <div class="slot-card-loc" th:text="${slot.locationOrLink}">Room B-204</div>
+                        <div class="meeting-creds-box">
+                            <div><span class="badge badge-channel" th:text="${slot.meetingPlatform ?: 'In-Person'}">Google Meet</span></div>
+                            <div class="slot-card-loc" th:text="${slot.locationOrLink}">Room B-204</div>
+                            <div th:if="${slot.meetingId != null and !#strings.isEmpty(slot.meetingId)}">
+                                ID: <strong th:text="${slot.meetingId}">123</strong>
+                                <span th:if="${slot.meetingPasscode != null and !#strings.isEmpty(slot.meetingPasscode)}"
+                                      th:text="${' • Passcode: ' + slot.meetingPasscode}"></span>
+                            </div>
+                        </div>
                         <div style="margin-top: auto; padding-top: 6px;">
                             <button type="button"
                                     class="btn btn-primary btn-sm"
@@ -123,7 +143,25 @@
                                      style="color: var(--color-primary-hover);"
                                      th:text="${'Advisor: ' + appt.advisorNotes}">Advisor note</div>
                             </td>
-                            <td th:text="${appt.locationOrLink}">Room B-204</td>
+                            <td>
+                                <div class="meeting-creds-box">
+                                    <div><span class="badge badge-channel" th:text="${appt.meetingPlatform ?: 'In-Person'}">In-Person</span></div>
+                                    <a th:if="${appt.meetingLink != null and !#strings.isEmpty(appt.meetingLink)}"
+                                       th:href="${appt.meetingLink}"
+                                       target="_blank"
+                                       rel="noopener"
+                                       class="meeting-creds-link"
+                                       th:text="${appt.meetingLink}">Join Meeting</a>
+                                    <span th:if="${appt.meetingLink == null or #strings.isEmpty(appt.meetingLink)}"
+                                          th:text="${appt.locationOrLink}">Room B-204</span>
+                                    <div th:if="${appt.meetingId != null and !#strings.isEmpty(appt.meetingId)}">
+                                        ID: <strong th:text="${appt.meetingId}">123</strong>
+                                    </div>
+                                    <div th:if="${appt.meetingPasscode != null and !#strings.isEmpty(appt.meetingPasscode)}">
+                                        Passcode: <strong th:text="${appt.meetingPasscode}">PASS</strong>
+                                    </div>
+                                </div>
+                            </td>
                             <td>
                                 <span class="badge"
                                       th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-approved' : (${appt.status.name() == 'COMPLETED'} ? ' badge-info' : (${appt.status.name() == 'CANCELLED'} ? ' badge-error' : ' badge-pending'))"
@@ -210,6 +248,8 @@
         </form>
     </div>
 </div>
+
+<div th:replace="~{fragments/advisor-card-modal :: advisorCardModal(${assignedAdvisor})}"></div>
 
 <script th:src="@{/js/app.js}"></script>
 </body>

@@ -2,6 +2,7 @@ package com.advising.planner.dto;
 
 import com.advising.planner.model.AcademicPlanStatus;
 
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +15,10 @@ public class StudentDashboardDTO {
     private double cumulativeGpa;
     private int gradedCredits;
     private String academicStanding;
+    private String degreeClassification;
+    private String academicProgramCode;
+    private String academicProgramName;
+    private String academicLevelLabel;
     private int earnedCredits;
     private int inProgressCredits;
     private int plannedCredits;
@@ -25,12 +30,18 @@ public class StudentDashboardDTO {
     private Long targetCareerId;
     private String targetCareerTitle;
     private int skillMatchPercentage;
+    private int projectedReadinessPercent;
+    private List<String> acquiredSkills = new ArrayList<>();
+    private List<String> inProgressSkills = new ArrayList<>();
     private List<String> matchedSkills = new ArrayList<>();
     private List<String> missingSkills = new ArrayList<>();
+    private List<CourseBadgeDTO> targetCareerRecommendedCourses = new ArrayList<>();
     private AcademicPlanStatus planStatus;
     private String planStatusLabel;
     private String advisorFeedback;
+    private ZonedDateTime advisorFeedbackAt;
     private String assignedAdvisorName;
+    private UserResponseDTO assignedAdvisorCard;
     private int completedCourseCount;
     private int inProgressCourseCount;
     private int plannedCourseCount;
@@ -72,6 +83,38 @@ public class StudentDashboardDTO {
 
     public void setAcademicStanding(String academicStanding) {
         this.academicStanding = academicStanding;
+    }
+
+    public String getDegreeClassification() {
+        return degreeClassification;
+    }
+
+    public void setDegreeClassification(String degreeClassification) {
+        this.degreeClassification = degreeClassification;
+    }
+
+    public String getAcademicProgramCode() {
+        return academicProgramCode;
+    }
+
+    public void setAcademicProgramCode(String academicProgramCode) {
+        this.academicProgramCode = academicProgramCode;
+    }
+
+    public String getAcademicProgramName() {
+        return academicProgramName;
+    }
+
+    public void setAcademicProgramName(String academicProgramName) {
+        this.academicProgramName = academicProgramName;
+    }
+
+    public String getAcademicLevelLabel() {
+        return academicLevelLabel;
+    }
+
+    public void setAcademicLevelLabel(String academicLevelLabel) {
+        this.academicLevelLabel = academicLevelLabel;
     }
 
     public int getEarnedCredits() {
@@ -162,6 +205,40 @@ public class StudentDashboardDTO {
         this.skillMatchPercentage = skillMatchPercentage;
     }
 
+    public int getProjectedReadinessPercent() {
+        return projectedReadinessPercent;
+    }
+
+    public void setProjectedReadinessPercent(int projectedReadinessPercent) {
+        this.projectedReadinessPercent = projectedReadinessPercent;
+    }
+
+    public List<String> getAcquiredSkills() {
+        return acquiredSkills;
+    }
+
+    public void setAcquiredSkills(List<String> acquiredSkills) {
+        this.acquiredSkills = acquiredSkills != null ? acquiredSkills : new ArrayList<>();
+    }
+
+    public List<String> getInProgressSkills() {
+        return inProgressSkills;
+    }
+
+    public void setInProgressSkills(List<String> inProgressSkills) {
+        this.inProgressSkills = inProgressSkills != null ? inProgressSkills : new ArrayList<>();
+    }
+
+    public List<CourseBadgeDTO> getTargetCareerRecommendedCourses() {
+        return targetCareerRecommendedCourses;
+    }
+
+    public void setTargetCareerRecommendedCourses(List<CourseBadgeDTO> targetCareerRecommendedCourses) {
+        this.targetCareerRecommendedCourses = targetCareerRecommendedCourses != null
+                ? targetCareerRecommendedCourses
+                : new ArrayList<>();
+    }
+
     public List<String> getMatchedSkills() {
         return matchedSkills;
     }
@@ -202,12 +279,28 @@ public class StudentDashboardDTO {
         this.advisorFeedback = advisorFeedback;
     }
 
+    public ZonedDateTime getAdvisorFeedbackAt() {
+        return advisorFeedbackAt;
+    }
+
+    public void setAdvisorFeedbackAt(ZonedDateTime advisorFeedbackAt) {
+        this.advisorFeedbackAt = advisorFeedbackAt;
+    }
+
     public String getAssignedAdvisorName() {
         return assignedAdvisorName;
     }
 
     public void setAssignedAdvisorName(String assignedAdvisorName) {
         this.assignedAdvisorName = assignedAdvisorName;
+    }
+
+    public UserResponseDTO getAssignedAdvisorCard() {
+        return assignedAdvisorCard;
+    }
+
+    public void setAssignedAdvisorCard(UserResponseDTO assignedAdvisorCard) {
+        this.assignedAdvisorCard = assignedAdvisorCard;
     }
 
     public int getCompletedCourseCount() {

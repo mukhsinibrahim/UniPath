@@ -1,6 +1,9 @@
 package com.advising.planner.config;
 
+import com.advising.planner.model.AcademicLevel;
 import com.advising.planner.model.AcademicPlanStatus;
+import com.advising.planner.model.AcademicProgram;
+import com.advising.planner.model.AdvisorProfile;
 import com.advising.planner.model.AdvisorSlot;
 import com.advising.planner.model.Appointment;
 import com.advising.planner.model.AppointmentAuditLog;
@@ -18,6 +21,8 @@ import com.advising.planner.model.Skill;
 import com.advising.planner.model.StudentContactMethod;
 import com.advising.planner.model.StudentCoursePlan;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.AcademicProgramRepository;
+import com.advising.planner.repository.AdvisorProfileRepository;
 import com.advising.planner.repository.AdvisorSlotRepository;
 import com.advising.planner.repository.AppointmentAuditLogRepository;
 import com.advising.planner.repository.AppointmentRepository;
@@ -30,6 +35,8 @@ import com.advising.planner.repository.SkillRepository;
 import com.advising.planner.repository.StudentContactMethodRepository;
 import com.advising.planner.repository.StudentCoursePlanRepository;
 import com.advising.planner.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -39,16 +46,28 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Seeds default demo accounts and sample Computer Science catalog data on application startup.
- * Uses repositories directly because CommandLineRunner executes outside an authenticated security context.
+ * Seeds default demo accounts, AdvisorProfile, Tanzanian AcademicProgram records,
+ * Computer Science catalog data, and sample advising sessions on startup.
  */
 @Component
 public class DataSeeder implements CommandLineRunner {
 
+    private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
+
+    private static final Set<String> NON_ACTIVE_STATUSES = Set.of(
+            "PENDING_APPROVAL", "DEACTIVATED", "RETIRED", "REJECTED"
+    );
+
     private final UserRepository userRepository;
+    private final AdvisorProfileRepository advisorProfileRepository;
+    private final AcademicProgramRepository academicProgramRepository;
     private final SkillRepository skillRepository;
     private final CourseRepository courseRepository;
     private final CareerPathRepository careerPathRepository;
@@ -64,6 +83,8 @@ public class DataSeeder implements CommandLineRunner {
 
     public DataSeeder(
             UserRepository userRepository,
+            AdvisorProfileRepository advisorProfileRepository,
+            AcademicProgramRepository academicProgramRepository,
             SkillRepository skillRepository,
             CourseRepository courseRepository,
             CareerPathRepository careerPathRepository,
@@ -77,6 +98,8 @@ public class DataSeeder implements CommandLineRunner {
             NotificationDeliveryLogRepository notificationDeliveryLogRepository,
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.advisorProfileRepository = advisorProfileRepository;
+        this.academicProgramRepository = academicProgramRepository;
         this.skillRepository = skillRepository;
         this.courseRepository = courseRepository;
         this.careerPathRepository = careerPathRepository;
@@ -96,8 +119,10 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         seedAdmin();
         User defaultAdvisor = seedAdvisor();
-        User defaultStudent = seedStudent(defaultAdvisor);
         seedAcademicAndCareerCatalog();
+        seedAcademicPrograms();
+        User defaultStudent = seedStudent(defaultAdvisor);
+        reconcileExistingAccounts();
         seedStudentPlannerData(defaultStudent);
         seedAdvisingSlotsAndSampleAppointment(defaultAdvisor, defaultStudent);
     }
@@ -111,26 +136,49 @@ public class DataSeeder implements CommandLineRunner {
                     passwordEncoder.encode("admin123"),
                     Role.ADMIN
             );
+            admin.setEnabled(true);
+            admin.setAccountStatus("ACTIVE");
             userRepository.save(admin);
         }
     }
 
     private User seedAdvisor() {
         String email = "advisor@portal.edu";
-        return userRepository.findByEmail(email).orElseGet(() -> {
-            User advisor = new User(
+        User advisor = userRepository.findByEmail(email).orElseGet(() -> {
+            User created = new User(
                     "Dr. Sarah Jenkins",
                     email,
                     passwordEncoder.encode("advisor123"),
                     Role.ADVISOR
             );
-            advisor.setDepartment("Computer Science");
-            return userRepository.save(advisor);
+            created.setDepartment("Computer Science");
+            created.setEnabled(true);
+            created.setAccountStatus("ACTIVE");
+            return userRepository.save(created);
         });
+
+        if (advisorProfileRepository.findByUser(advisor).isEmpty()) {
+            AdvisorProfile profile = new AdvisorProfile(
+                    advisor,
+                    "Lecturer",
+                    "Lecturer at Arusha Technical College (ATC)",
+                    "MSc in Computer Science",
+                    7,
+                    "Software Engineering & Intelligent Systems",
+                    "Academic advisor specializing in enterprise software architecture, database engineering, and Tanzanian ICT career readiness.",
+                    null,
+                    "APPROVED"
+            );
+            advisorProfileRepository.save(profile);
+        }
+
+        return advisor;
     }
 
     private User seedStudent(User defaultAdvisor) {
         String email = "student@portal.edu";
+        AcademicProgram bcsProgram = academicProgramRepository.findByCodeIgnoreCase("BCS").orElse(null);
+
         User student = userRepository.findByEmail(email).orElseGet(() -> {
             User created = new User(
                     "Alex Rivera",
@@ -139,19 +187,86 @@ public class DataSeeder implements CommandLineRunner {
                     Role.STUDENT
             );
             created.setRegistrationNumber("CS-2026-001");
-            created.setProgram("BSc Computer Science");
+            created.setAcademicProgram(bcsProgram);
+            created.setProgram(bcsProgram != null ? bcsProgram.getName() : "BSc in Computer Science");
+            created.setAcademicLevel(AcademicLevel.BACHELOR_DEGREE);
             created.setCurrentYear(2);
             created.setAssignedAdvisor(defaultAdvisor);
             created.setPlanStatus(AcademicPlanStatus.DRAFT);
-            created.setRequiredCredits(120);
+            created.setRequiredCredits(bcsProgram != null ? bcsProgram.getRequiredCredits() : 360);
+            created.setEnabled(true);
+            created.setAccountStatus("ACTIVE");
             return userRepository.save(created);
         });
 
+        boolean changed = false;
         if (student.getAssignedAdvisor() == null && defaultAdvisor != null) {
             student.setAssignedAdvisor(defaultAdvisor);
+            changed = true;
+        }
+        if (student.getAcademicProgram() == null && bcsProgram != null) {
+            student.setAcademicProgram(bcsProgram);
+            student.setProgram(bcsProgram.getName());
+            student.setAcademicLevel(bcsProgram.getLevel());
+            student.setRequiredCredits(bcsProgram.getRequiredCredits());
+            changed = true;
+        }
+        if (changed) {
             student = userRepository.save(student);
         }
         return student;
+    }
+
+    private void reconcileExistingAccounts() {
+        reconcileDemoAccount("admin@portal.edu", "admin123");
+        reconcileDemoAccount("advisor@portal.edu", "advisor123");
+        reconcileDemoAccount("student@portal.edu", "student123");
+
+        for (User user : userRepository.findAll()) {
+            String status = user.getAccountStatus();
+            boolean isBlockedStatus = status != null && NON_ACTIVE_STATUSES.contains(status.trim().toUpperCase());
+            if (!isBlockedStatus) {
+                boolean dirty = false;
+                if (!user.isEnabled()) {
+                    user.setEnabled(true);
+                    dirty = true;
+                }
+                if (!"ACTIVE".equals(status)) {
+                    user.setAccountStatus("ACTIVE");
+                    dirty = true;
+                }
+                if (dirty) {
+                    userRepository.saveAndFlush(user);
+                }
+            }
+        }
+    }
+
+    private void reconcileDemoAccount(String email, String expectedPassword) {
+        User user = userRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (user == null) {
+            log.warn("[Auth Verification] Demo account '{}' was not found in database!", email);
+            return;
+        }
+        boolean dirty = false;
+        if (!user.isEnabled()) {
+            user.setEnabled(true);
+            dirty = true;
+        }
+        if (!"ACTIVE".equalsIgnoreCase(user.getAccountStatus())) {
+            user.setAccountStatus("ACTIVE");
+            dirty = true;
+        }
+        if (user.getPassword() == null || !passwordEncoder.matches(expectedPassword, user.getPassword())) {
+            user.setPassword(passwordEncoder.encode(expectedPassword));
+            dirty = true;
+        }
+        if (dirty) {
+            user = userRepository.saveAndFlush(user);
+        }
+        boolean passwordMatches = passwordEncoder.matches(expectedPassword, user.getPassword());
+        log.info("[Auth Verification] {} -> enabled={}, accountStatus={}, role={}, passwordMatches={}",
+                user.getEmail(), user.isEnabled(), user.getAccountStatus(), user.getRole(), passwordMatches);
     }
 
     private void seedAcademicAndCareerCatalog() {
@@ -304,6 +419,167 @@ public class DataSeeder implements CommandLineRunner {
                 opportunityRepository.save(securityResearch);
             }
         }
+        seedAdditionalElectiveCourses();
+    }
+
+    private void seedAdditionalElectiveCourses() {
+        Skill java = findOrCreateSkill("Java", "Technical");
+        Skill springBoot = findOrCreateSkill("Spring Boot", "Technical");
+        Skill dataStructures = findOrCreateSkill("Data Structures", "Technical");
+        Skill networking = findOrCreateSkill("Networking", "Technical");
+        Skill python = findOrCreateSkill("Python", "Analytical");
+        Skill uiUx = findOrCreateSkill("UI/UX Design", "Technical");
+        Skill cloudDevOps = findOrCreateSkill("Cloud & DevOps", "Technical");
+        Skill machineLearning = findOrCreateSkill("Machine Learning", "Analytical");
+
+        Course cs201 = courseRepository.findByCodeIgnoreCase("CS201").orElse(null);
+        Course cs205 = courseRepository.findByCodeIgnoreCase("CS205").orElse(null);
+        Course cs210 = courseRepository.findByCodeIgnoreCase("CS210").orElse(null);
+        Course cs301 = courseRepository.findByCodeIgnoreCase("CS301").orElse(null);
+
+        if (courseRepository.findByCodeIgnoreCase("CS315").isEmpty()) {
+            Course cs315 = new Course(
+                    "CS315",
+                    "Mobile Application Development",
+                    "Cross-platform mobile UI architecture, REST client integration, offline storage, and Android deployment.",
+                    3,
+                    "Semester 1",
+                    "Elective"
+            );
+            cs315.setPrerequisites(nonNullSet(cs201));
+            cs315.setSkills(nonNullSet(java, uiUx));
+            courseRepository.save(cs315);
+        }
+
+        if (courseRepository.findByCodeIgnoreCase("CS330").isEmpty()) {
+            Course cs330 = new Course(
+                    "CS330",
+                    "Cloud Computing & DevOps",
+                    "Containerized deployments, CI/CD pipelines, distributed cloud storage, and resilient Spring Boot operations.",
+                    4,
+                    "Semester 2",
+                    "Elective"
+            );
+            cs330.setPrerequisites(nonNullSet(cs205));
+            cs330.setSkills(nonNullSet(springBoot, networking, cloudDevOps));
+            courseRepository.save(cs330);
+        }
+
+        if (courseRepository.findByCodeIgnoreCase("CS340").isEmpty()) {
+            Course cs340 = new Course(
+                    "CS340",
+                    "Machine Learning Foundations",
+                    "Supervised and unsupervised learning algorithms, feature engineering, and predictive modeling in Python.",
+                    4,
+                    "Semester 1",
+                    "Elective"
+            );
+            cs340.setPrerequisites(nonNullSet(cs210));
+            cs340.setSkills(nonNullSet(python, dataStructures, machineLearning));
+            courseRepository.save(cs340);
+        }
+
+        if (courseRepository.findByCodeIgnoreCase("CS405").isEmpty()) {
+            Course cs405 = new Course(
+                    "CS405",
+                    "Software Architecture & Capstone",
+                    "System design patterns, microservices governance, UI prototyping, and industry capstone delivery.",
+                    4,
+                    "Semester 2",
+                    "Elective"
+            );
+            cs405.setPrerequisites(nonNullSet(cs301));
+            cs405.setSkills(nonNullSet(java, springBoot, uiUx));
+            courseRepository.save(cs405);
+        }
+    }
+
+    private void seedAcademicPrograms() {
+        Course cs101 = courseRepository.findByCodeIgnoreCase("CS101").orElse(null);
+        Course cs201 = courseRepository.findByCodeIgnoreCase("CS201").orElse(null);
+        Course cs205 = courseRepository.findByCodeIgnoreCase("CS205").orElse(null);
+        Course cs210 = courseRepository.findByCodeIgnoreCase("CS210").orElse(null);
+        Course cs301 = courseRepository.findByCodeIgnoreCase("CS301").orElse(null);
+        Course cs315 = courseRepository.findByCodeIgnoreCase("CS315").orElse(null);
+        Course cs320 = courseRepository.findByCodeIgnoreCase("CS320").orElse(null);
+        Course cs330 = courseRepository.findByCodeIgnoreCase("CS330").orElse(null);
+        Course cs340 = courseRepository.findByCodeIgnoreCase("CS340").orElse(null);
+        Course cs405 = courseRepository.findByCodeIgnoreCase("CS405").orElse(null);
+
+        CareerPath backend = careerPathRepository.findByTitleIgnoreCase("Backend Software Engineer").orElse(null);
+        CareerPath analyst = careerPathRepository.findByTitleIgnoreCase("Data Analyst").orElse(null);
+        CareerPath security = careerPathRepository.findByTitleIgnoreCase("Cybersecurity Specialist").orElse(null);
+
+        upsertProgram("BCS", "BSc in Computer Science", AcademicLevel.BACHELOR_DEGREE, "Computer Science", 360,
+                nonNullSet(cs101, cs201, cs205, cs210, cs301, cs315, cs320, cs330, cs340, cs405),
+                nonNullSet(backend, analyst, security));
+
+        upsertProgram("ODCS", "Ordinary Diploma in Computer Science (NTA 6)", AcademicLevel.ORDINARY_DIPLOMA, "Computer Science", 240,
+                nonNullSet(cs101, cs201, cs205, cs301, cs315),
+                nonNullSet(backend, analyst));
+
+        upsertProgram("BIT", "BSc in Information Technology", AcademicLevel.BACHELOR_DEGREE, "Information Technology", 360,
+                nonNullSet(cs101, cs205, cs210, cs301, cs315, cs320, cs330),
+                nonNullSet(backend, analyst, security));
+
+        upsertProgram("BSE", "BSc in Software Engineering", AcademicLevel.BACHELOR_DEGREE, "Software Engineering", 360,
+                nonNullSet(cs101, cs201, cs205, cs301, cs315, cs330, cs405),
+                nonNullSet(backend));
+
+        upsertProgram("BTE", "BSc in Telecommunications Engineering", AcademicLevel.BACHELOR_DEGREE, "Telecommunications & Networks", 360,
+                nonNullSet(cs101, cs201, cs320, cs330),
+                nonNullSet(security));
+
+        upsertProgram("BAF", "Bachelor of Accounting & Finance", AcademicLevel.BACHELOR_DEGREE, "Accounting & Finance", 360,
+                nonNullSet(cs101, cs205, cs210),
+                nonNullSet(analyst));
+    }
+
+    private void upsertProgram(
+            String code,
+            String name,
+            AcademicLevel level,
+            String department,
+            int requiredCredits,
+            Set<Course> courses,
+            Set<CareerPath> careers) {
+        AcademicProgram existing = academicProgramRepository.findByCodeIgnoreCase(code).orElse(null);
+        if (existing != null) {
+            boolean dirty = false;
+            if (existing.getCourses().isEmpty() && !courses.isEmpty()) {
+                existing.setCourses(courses);
+                dirty = true;
+            } else if (!"BAF".equalsIgnoreCase(code) && courses.size() > existing.getCourses().size()) {
+                Set<Course> merged = new LinkedHashSet<>(existing.getCourses());
+                if (merged.addAll(courses)) {
+                    existing.setCourses(merged);
+                    dirty = true;
+                }
+            }
+            if (existing.getCareerPaths().isEmpty() && !careers.isEmpty()) {
+                existing.setCareerPaths(careers);
+                dirty = true;
+            }
+            if (dirty) {
+                academicProgramRepository.save(existing);
+            }
+            return;
+        }
+        AcademicProgram program = new AcademicProgram(code, name, level, department, requiredCredits);
+        program.setCourses(courses);
+        program.setCareerPaths(careers);
+        academicProgramRepository.save(program);
+    }
+
+    @SafeVarargs
+    private <T> Set<T> nonNullSet(T... items) {
+        Set<T> set = new LinkedHashSet<>();
+        for (T item : items) {
+            if (item != null) {
+                set.add(item);
+            }
+        }
+        return set;
     }
 
     private void seedStudentPlannerData(User student) {
@@ -319,26 +595,13 @@ public class DataSeeder implements CommandLineRunner {
                             student.setPlanStatus(AcademicPlanStatus.DRAFT);
                         }
                         if (student.getRequiredCredits() == null) {
-                            student.setRequiredCredits(120);
+                            student.setRequiredCredits(360);
                         }
                         userRepository.save(student);
                     });
         }
 
-        if (studentCoursePlanRepository.countByStudent(student) == 0) {
-            courseRepository.findByCodeIgnoreCase("CS101").ifPresent(cs101 ->
-                    studentCoursePlanRepository.save(
-                            new StudentCoursePlan(student, cs101, 1, PlanCourseStatus.COMPLETED, "A")));
-            courseRepository.findByCodeIgnoreCase("CS205").ifPresent(cs205 ->
-                    studentCoursePlanRepository.save(
-                            new StudentCoursePlan(student, cs205, 2, PlanCourseStatus.COMPLETED, "B+")));
-            courseRepository.findByCodeIgnoreCase("CS201").ifPresent(cs201 ->
-                    studentCoursePlanRepository.save(
-                            new StudentCoursePlan(student, cs201, 3, PlanCourseStatus.IN_PROGRESS, null)));
-            courseRepository.findByCodeIgnoreCase("CS210").ifPresent(cs210 ->
-                    studentCoursePlanRepository.save(
-                            new StudentCoursePlan(student, cs210, 4, PlanCourseStatus.PLANNED, null)));
-        }
+        reconcileDemoStudentCourses(student);
 
         if (studentContactMethodRepository.countByStudent(student) == 0) {
             StudentContactMethod primaryEmail = new StudentContactMethod(
@@ -365,7 +628,16 @@ public class DataSeeder implements CommandLineRunner {
                     .withSecond(0)
                     .withNano(0);
 
-            AdvisorSlot slot1 = new AdvisorSlot(advisor, baseDate.plusDays(1), baseDate.plusDays(1).plusMinutes(30), "Room B-204");
+            AdvisorSlot slot1 = new AdvisorSlot(
+                    advisor,
+                    baseDate.plusDays(1),
+                    baseDate.plusDays(1).plusMinutes(30),
+                    "In-Person",
+                    "Room B-204 (ATC ICT Block)",
+                    null,
+                    null,
+                    null
+            );
             slot1.setBooked(true);
             slot1 = advisorSlotRepository.save(slot1);
 
@@ -373,25 +645,41 @@ public class DataSeeder implements CommandLineRunner {
                     advisor,
                     baseDate.plusDays(2).withHour(14),
                     baseDate.plusDays(2).withHour(14).plusMinutes(30),
-                    "https://meet.google.com/edupath-cs-advising"
+                    "Google Meet",
+                    "https://meet.google.com/edupath-cs-advising",
+                    "https://meet.google.com/edupath-cs-advising",
+                    "edupath-cs-advising",
+                    "ATC2026"
             ));
             advisorSlotRepository.save(new AdvisorSlot(
                     advisor,
                     baseDate.plusDays(3).withHour(11),
                     baseDate.plusDays(3).withHour(11).plusMinutes(30),
-                    "Room B-204"
+                    "In-Person",
+                    "Room B-204 (ATC ICT Block)",
+                    null,
+                    null,
+                    null
             ));
             advisorSlotRepository.save(new AdvisorSlot(
                     advisor,
                     baseDate.plusDays(5).withHour(15),
                     baseDate.plusDays(5).withHour(15).plusMinutes(30),
-                    "https://meet.google.com/edupath-cs-advising"
+                    "Zoom",
+                    "https://zoom.us/j/94582104410",
+                    "https://zoom.us/j/94582104410",
+                    "945 8210 4410",
+                    "EDU2026"
             ));
             advisorSlotRepository.save(new AdvisorSlot(
                     advisor,
                     baseDate.plusDays(6).withHour(9),
                     baseDate.plusDays(6).withHour(9).plusMinutes(30),
-                    "Room B-204"
+                    "In-Person",
+                    "Room B-204 (ATC ICT Block)",
+                    null,
+                    null,
+                    null
             ));
 
             if (appointmentRepository.countByAdvisor(advisor) == 0) {
@@ -429,7 +717,7 @@ public class DataSeeder implements CommandLineRunner {
                     notificationRepository.save(new Notification(
                             student,
                             "Advising Session Confirmed",
-                            "Your session 'Semester 4 Course Selection & Career Alignment' with Dr. Sarah Jenkins is confirmed in Room B-204.",
+                            "Your session 'Semester 4 Course Selection & Career Alignment' with Dr. Sarah Jenkins is confirmed in Room B-204 (ATC ICT Block).",
                             "/student/advising",
                             false,
                             now.minusHours(1)
@@ -441,7 +729,7 @@ public class DataSeeder implements CommandLineRunner {
                             "IN_APP",
                             student.getEmail(),
                             "Advising Session Confirmed",
-                            "Confirmed session with Dr. Sarah Jenkins in Room B-204.",
+                            "Confirmed session with Dr. Sarah Jenkins in Room B-204 (ATC ICT Block).",
                             "SENT",
                             now.minusHours(1)
                     ));
@@ -456,6 +744,65 @@ public class DataSeeder implements CommandLineRunner {
                     ));
                 }
             }
+        }
+    }
+
+    private void reconcileDemoStudentCourses(User student) {
+        List<StudentCoursePlan> existingPlans = studentCoursePlanRepository.findByStudentOrderBySemesterNumberAsc(student);
+        Map<String, StudentCoursePlan> existingByCode = new LinkedHashMap<>();
+
+        for (StudentCoursePlan plan : existingPlans) {
+            if (plan.getCourse() == null || plan.getCourse().getCode() == null) {
+                continue;
+            }
+            String code = plan.getCourse().getCode().toUpperCase();
+            if ("CS301".equals(code) || "CS320".equals(code)) {
+                studentCoursePlanRepository.delete(plan);
+            } else {
+                existingByCode.putIfAbsent(code, plan);
+            }
+        }
+        studentCoursePlanRepository.flush();
+
+        upsertDemoPlanCourse(student, existingByCode, "CS101", 1, PlanCourseStatus.COMPLETED, "A");
+        upsertDemoPlanCourse(student, existingByCode, "CS205", 2, PlanCourseStatus.COMPLETED, "B+");
+        upsertDemoPlanCourse(student, existingByCode, "CS201", 3, PlanCourseStatus.IN_PROGRESS, null);
+        upsertDemoPlanCourse(student, existingByCode, "CS210", 4, PlanCourseStatus.PLANNED, null);
+        studentCoursePlanRepository.flush();
+    }
+
+    private void upsertDemoPlanCourse(
+            User student,
+            Map<String, StudentCoursePlan> existingByCode,
+            String courseCode,
+            int semesterNumber,
+            PlanCourseStatus status,
+            String grade) {
+        Course course = courseRepository.findByCodeIgnoreCase(courseCode).orElse(null);
+        if (course == null) {
+            return;
+        }
+        StudentCoursePlan plan = existingByCode.get(courseCode.toUpperCase());
+        if (plan == null) {
+            studentCoursePlanRepository.save(
+                    new StudentCoursePlan(student, course, semesterNumber, status, grade));
+            return;
+        }
+        boolean dirty = false;
+        if (!Integer.valueOf(semesterNumber).equals(plan.getSemesterNumber())) {
+            plan.setSemesterNumber(semesterNumber);
+            dirty = true;
+        }
+        if (plan.getStatus() != status) {
+            plan.setStatus(status);
+            dirty = true;
+        }
+        if (grade == null ? plan.getGrade() != null : !grade.equals(plan.getGrade())) {
+            plan.setGrade(grade);
+            dirty = true;
+        }
+        if (dirty) {
+            studentCoursePlanRepository.save(plan);
         }
     }
 

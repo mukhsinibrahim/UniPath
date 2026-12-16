@@ -38,12 +38,18 @@ public class StudentCareerController {
     }
 
     @GetMapping
-    public String exploreCareers(Model model) {
+    public String exploreCareers(
+            @RequestParam(value = "scope", required = false, defaultValue = "program") String scope,
+            Model model) {
+        boolean showAll = "all".equalsIgnoreCase(scope);
         StudentDashboardDTO dashboard = degreeAuditService.getStudentDashboard();
         model.addAttribute("currentUser", dashboard.getCurrentUser());
         model.addAttribute("dashboard", dashboard);
-        model.addAttribute("careers", studentCareerService.getCareerExplorerCards());
+        model.addAttribute("careers", studentCareerService.getCareerExplorerCards(showAll));
         model.addAttribute("recommendations", studentCareerService.getRecommendedCourses());
+        model.addAttribute("showAll", showAll);
+        model.addAttribute("currentScope", showAll ? "all" : "program");
+        model.addAttribute("programScoped", !showAll && dashboard.getAcademicProgramName() != null);
         model.addAttribute("pageTitle", "Career Path Explorer");
         model.addAttribute("activePage", "careers");
         return "student/careers";

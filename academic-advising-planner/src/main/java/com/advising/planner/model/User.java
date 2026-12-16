@@ -1,5 +1,6 @@
 package com.advising.planner.model;
 
+import java.time.ZonedDateTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -67,8 +68,28 @@ public class User {
     @Column(columnDefinition = "TEXT", nullable = true)
     private String advisorFeedback;
 
+    @Column(name = "advisor_feedback_at", nullable = true)
+    private ZonedDateTime advisorFeedbackAt;
+
     @Column(nullable = true)
     private Integer requiredCredits = 120;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "academic_program_id", nullable = true)
+    private AcademicProgram academicProgram;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "academic_level", nullable = true, length = 40)
+    private AcademicLevel academicLevel;
+
+    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
+    private Boolean enabled = Boolean.TRUE;
+
+    @Column(name = "account_status", nullable = false, length = 30, columnDefinition = "VARCHAR(30) DEFAULT 'ACTIVE'")
+    private String accountStatus = "ACTIVE";
+
+    @Column(name = "avatar_url", nullable = true, length = 350)
+    private String avatarUrl;
 
     public User() {
     }
@@ -129,7 +150,7 @@ public class User {
     }
 
     public String getProgram() {
-        return program;
+        return program != null ? program : (academicProgram != null ? academicProgram.getName() : null);
     }
 
     public void setProgram(String program) {
@@ -184,11 +205,59 @@ public class User {
         this.advisorFeedback = advisorFeedback;
     }
 
+    public ZonedDateTime getAdvisorFeedbackAt() {
+        return advisorFeedbackAt;
+    }
+
+    public void setAdvisorFeedbackAt(ZonedDateTime advisorFeedbackAt) {
+        this.advisorFeedbackAt = advisorFeedbackAt;
+    }
+
     public Integer getRequiredCredits() {
         return requiredCredits != null ? requiredCredits : 120;
     }
 
     public void setRequiredCredits(Integer requiredCredits) {
         this.requiredCredits = requiredCredits;
+    }
+
+    public AcademicProgram getAcademicProgram() {
+        return academicProgram;
+    }
+
+    public void setAcademicProgram(AcademicProgram academicProgram) {
+        this.academicProgram = academicProgram;
+    }
+
+    public AcademicLevel getAcademicLevel() {
+        return academicLevel;
+    }
+
+    public void setAcademicLevel(AcademicLevel academicLevel) {
+        this.academicLevel = academicLevel;
+    }
+
+    public boolean isEnabled() {
+        return !Boolean.FALSE.equals(enabled);
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public String getAccountStatus() {
+        return accountStatus != null ? accountStatus : "ACTIVE";
+    }
+
+    public void setAccountStatus(String accountStatus) {
+        this.accountStatus = accountStatus != null ? accountStatus : "ACTIVE";
+    }
+
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
     }
 }

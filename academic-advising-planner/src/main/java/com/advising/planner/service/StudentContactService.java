@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -37,16 +38,19 @@ public class StudentContactService {
     private final UserRepository userRepository;
     private final StudentContactMethodRepository contactMethodRepository;
     private final DegreeAuditService degreeAuditService;
+    private final FileStorageService fileStorageService;
     private final PasswordEncoder passwordEncoder;
 
     public StudentContactService(
             UserRepository userRepository,
             StudentContactMethodRepository contactMethodRepository,
             DegreeAuditService degreeAuditService,
+            FileStorageService fileStorageService,
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.contactMethodRepository = contactMethodRepository;
         this.degreeAuditService = degreeAuditService;
+        this.fileStorageService = fileStorageService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -163,6 +167,14 @@ public class StudentContactService {
 
         student.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(student);
+    }
+
+    public String updateAvatar(MultipartFile avatarFile) {
+        User student = degreeAuditService.resolveCurrentStudent();
+        String avatarUrl = fileStorageService.storeAvatar(avatarFile);
+        student.setAvatarUrl(avatarUrl);
+        userRepository.save(student);
+        return avatarUrl;
     }
 
     private StudentContactMethod findOwnedContact(User student, Long contactId) {

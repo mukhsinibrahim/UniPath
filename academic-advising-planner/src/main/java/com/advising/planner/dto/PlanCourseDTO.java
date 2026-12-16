@@ -21,8 +21,10 @@ public class PlanCourseDTO {
     private PlanCourseStatus status;
     private String statusLabel;
     private String grade;
+    private boolean gradeVerified;
     private Double gpaPoints;
     private List<String> prerequisiteCodes = new ArrayList<>();
+    private List<CourseBadgeDTO> prerequisites = new ArrayList<>();
     private List<String> skillNames = new ArrayList<>();
 
     public PlanCourseDTO() {
@@ -116,6 +118,14 @@ public class PlanCourseDTO {
         this.grade = grade;
     }
 
+    public boolean isGradeVerified() {
+        return gradeVerified;
+    }
+
+    public void setGradeVerified(boolean gradeVerified) {
+        this.gradeVerified = gradeVerified;
+    }
+
     public Double getGpaPoints() {
         return gpaPoints;
     }
@@ -130,6 +140,14 @@ public class PlanCourseDTO {
 
     public void setPrerequisiteCodes(List<String> prerequisiteCodes) {
         this.prerequisiteCodes = prerequisiteCodes != null ? prerequisiteCodes : new ArrayList<>();
+    }
+
+    public List<CourseBadgeDTO> getPrerequisites() {
+        return prerequisites;
+    }
+
+    public void setPrerequisites(List<CourseBadgeDTO> prerequisites) {
+        this.prerequisites = prerequisites != null ? prerequisites : new ArrayList<>();
     }
 
     public List<String> getSkillNames() {

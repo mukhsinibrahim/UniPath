@@ -1,28 +1,44 @@
 package com.advising.planner.service;
 
 import com.advising.planner.dto.CareerPathDTO;
+import com.advising.planner.dto.CourseBadgeDTO;
 import com.advising.planner.dto.CourseDTO;
 import com.advising.planner.dto.PlanCourseDTO;
+import com.advising.planner.dto.PlanReviewHistoryDTO;
 import com.advising.planner.dto.UserResponseDTO;
+import com.advising.planner.event.PlanSubmittedEvent;
 import com.advising.planner.model.AcademicPlanStatus;
+import com.advising.planner.model.AcademicProgram;
 import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.Course;
 import com.advising.planner.model.PlanCourseStatus;
+import com.advising.planner.model.PlanReviewHistory;
 import com.advising.planner.model.Skill;
 import com.advising.planner.model.StudentCoursePlan;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.AcademicProgramRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
+import com.advising.planner.repository.PlanReviewHistoryRepository;
 import com.advising.planner.repository.StudentCoursePlanRepository;
 import com.advising.planner.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Student-only service managing degree course planning, prerequisite enforcement,
@@ -34,22 +50,31 @@ import java.util.Locale;
 public class StudentPlannerService {
 
     private final UserRepository userRepository;
+    private final AcademicProgramRepository academicProgramRepository;
     private final CourseRepository courseRepository;
     private final CareerPathRepository careerPathRepository;
     private final StudentCoursePlanRepository studentCoursePlanRepository;
+    private final PlanReviewHistoryRepository planReviewHistoryRepository;
     private final DegreeAuditService degreeAuditService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public StudentPlannerService(
             UserRepository userRepository,
+            AcademicProgramRepository academicProgramRepository,
             CourseRepository courseRepository,
             CareerPathRepository careerPathRepository,
             StudentCoursePlanRepository studentCoursePlanRepository,
-            DegreeAuditService degreeAuditService) {
+            PlanReviewHistoryRepository planReviewHistoryRepository,
+            DegreeAuditService degreeAuditService,
+            ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
+        this.academicProgramRepository = academicProgramRepository;
         this.courseRepository = courseRepository;
         this.careerPathRepository = careerPathRepository;
         this.studentCoursePlanRepository = studentCoursePlanRepository;
+        this.planReviewHistoryRepository = planReviewHistoryRepository;
         this.degreeAuditService = degreeAuditService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -66,6 +91,21 @@ public class StudentPlannerService {
                 .toList();
     }
 
+    /**
+     * Returns the concrete set of course IDs currently saved in student_course_plans for the logged-in student.
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> getPlannedCourseIds() {
+        User student = degreeAuditService.resolveCurrentStudent();
+        return studentCoursePlanRepository.findByStudentOrderBySemesterNumberAscCourse_CodeAsc(student)
+                .stream()
+                .map(StudentCoursePlan::getCourse)
+                .filter(java.util.Objects::nonNull)
+                .map(Course::getId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
     @Transactional(readOnly = true)
     public List<PlanCourseDTO> getTranscriptCourses() {
         return getPlanCourses().stream()
@@ -75,16 +115,31 @@ public class StudentPlannerService {
 
     @Transactional(readOnly = true)
     public List<CourseDTO> getCourseCatalog(String searchQuery, String category) {
-        List<Course> courses;
-        if (searchQuery != null && !searchQuery.isBlank()) {
-            String trimmed = searchQuery.trim();
-            courses = courseRepository
-                    .findByCodeContainingIgnoreCaseOrTitleContainingIgnoreCaseOrderByCodeAsc(trimmed, trimmed);
+        return getCourseCatalog(searchQuery, category, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CourseDTO> getCourseCatalog(String searchQuery, String category, boolean showAll) {
+        User student = degreeAuditService.resolveCurrentStudent();
+        AcademicProgram program = student.getAcademicProgram();
+
+        List<Course> baseCourses;
+        if (!showAll && program != null && !program.getCourses().isEmpty()) {
+            baseCourses = program.getCourses().stream()
+                    .sorted(Comparator.comparing(Course::getCode))
+                    .toList();
         } else {
-            courses = courseRepository.findAllByOrderByCodeAsc();
+            baseCourses = courseRepository.findAllByOrderByCodeAsc();
         }
 
-        return courses.stream()
+        String trimmedQuery = (searchQuery != null && !searchQuery.isBlank())
+                ? searchQuery.trim().toLowerCase(Locale.ROOT)
+                : null;
+
+        return baseCourses.stream()
+                .filter(c -> trimmedQuery == null
+                        || (c.getCode() != null && c.getCode().toLowerCase(Locale.ROOT).contains(trimmedQuery))
+                        || (c.getTitle() != null && c.getTitle().toLowerCase(Locale.ROOT).contains(trimmedQuery)))
                 .filter(c -> category == null || category.isBlank()
                         || category.equalsIgnoreCase("ALL")
                         || c.getCategory().equalsIgnoreCase(category.trim()))
@@ -95,6 +150,23 @@ public class StudentPlannerService {
     @Transactional(readOnly = true)
     public List<CareerPathDTO> getAllCareers() {
         return careerPathRepository.findAllByOrderByTitleAsc().stream()
+                .map(this::toCareerDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CareerPathDTO> getCareersForCurrentStudent(boolean showAll) {
+        User student = degreeAuditService.resolveCurrentStudent();
+        AcademicProgram program = student.getAcademicProgram();
+        if (showAll || program == null || program.getCareerPaths().isEmpty()) {
+            return getAllCareers();
+        }
+        Set<CareerPath> scoped = new LinkedHashSet<>(program.getCareerPaths());
+        if (student.getTargetCareer() != null) {
+            scoped.add(student.getTargetCareer());
+        }
+        return scoped.stream()
+                .sorted(Comparator.comparing(CareerPath::getTitle))
                 .map(this::toCareerDto)
                 .toList();
     }
@@ -159,7 +231,104 @@ public class StudentPlannerService {
     }
 
     /**
+     * Auto-populates starter courses from the student's AcademicProgram into Semesters 1-8
+     * in prerequisite-respecting waves if the student's roadmap is currently empty.
+     */
+    public int autoPopulateProgramRoadmap() {
+        User student = degreeAuditService.resolveCurrentStudent();
+        if (studentCoursePlanRepository.countByStudent(student) > 0) {
+            throw new IllegalStateException(
+                    "Your degree roadmap already contains scheduled courses. Remove existing courses first to reload the program roadmap.");
+        }
+
+        AcademicProgram program = student.getAcademicProgram();
+        if (program == null && student.getProgram() != null && !student.getProgram().isBlank()) {
+            program = academicProgramRepository.findByNameIgnoreCase(student.getProgram().trim()).orElse(null);
+        }
+
+        List<Course> basePool = (program != null && !program.getCourses().isEmpty())
+                ? program.getCourses().stream().sorted(Comparator.comparing(Course::getCode)).toList()
+                : courseRepository.findAllByOrderByCodeAsc();
+
+        List<Course> starterCandidates = basePool.stream()
+                .filter(c -> "Core".equalsIgnoreCase(c.getCategory()))
+                .sorted(Comparator.comparing(Course::getCode))
+                .toList();
+        if (starterCandidates.isEmpty()) {
+            starterCandidates = basePool;
+        }
+        if (starterCandidates.isEmpty()) {
+            throw new IllegalStateException("No starter courses are configured for your academic program.");
+        }
+
+        Map<Long, Integer> assignedSemesterByCourseId = new LinkedHashMap<>();
+        List<Course> remaining = new ArrayList<>(starterCandidates);
+
+        boolean progress = true;
+        while (progress && !remaining.isEmpty()) {
+            progress = false;
+            List<Course> nextRemaining = new ArrayList<>();
+            for (Course course : remaining) {
+                boolean allPrereqsScheduled = course.getPrerequisites().stream()
+                        .allMatch(prereq -> assignedSemesterByCourseId.containsKey(prereq.getId()));
+                if (!allPrereqsScheduled) {
+                    nextRemaining.add(course);
+                    continue;
+                }
+
+                int maxPrereqSem = course.getPrerequisites().stream()
+                        .map(prereq -> assignedSemesterByCourseId.get(prereq.getId()))
+                        .max(Integer::compareTo)
+                        .orElse(0);
+                if (maxPrereqSem >= 8) {
+                    continue;
+                }
+
+                int targetSem = maxPrereqSem + 1;
+                if ("Semester 1".equalsIgnoreCase(course.getSemesterOffered()) && targetSem % 2 == 0 && targetSem < 8) {
+                    targetSem++;
+                } else if ("Semester 2".equalsIgnoreCase(course.getSemesterOffered()) && targetSem % 2 != 0 && targetSem < 8) {
+                    targetSem++;
+                }
+
+                studentCoursePlanRepository.save(
+                        new StudentCoursePlan(student, course, targetSem, PlanCourseStatus.PLANNED, null));
+                assignedSemesterByCourseId.put(course.getId(), targetSem);
+                progress = true;
+            }
+            remaining = nextRemaining;
+        }
+
+        if (assignedSemesterByCourseId.isEmpty()) {
+            throw new IllegalStateException("Could not schedule starter courses due to unmet prerequisites.");
+        }
+
+        resetPlanStatusIfEditedAfterApproval(student);
+        return assignedSemesterByCourseId.size();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PlanReviewHistoryDTO> getPlanReviewHistory() {
+        User student = degreeAuditService.resolveCurrentStudent();
+        return planReviewHistoryRepository.findByStudentOrderByCreatedAtDesc(student).stream()
+                .map(entry -> {
+                    PlanReviewHistoryDTO dto = new PlanReviewHistoryDTO();
+                    dto.setId(entry.getId());
+                    dto.setActorName(entry.getActorName());
+                    dto.setActorRole(entry.getActorRole());
+                    dto.setStatus(entry.getStatus());
+                    dto.setStatusLabel(entry.getStatus() != null ? entry.getStatus().getDisplayLabel() : "");
+                    dto.setComment(entry.getComment());
+                    dto.setCreatedAt(entry.getCreatedAt());
+                    return dto;
+                })
+                .toList();
+    }
+
+    /**
      * Updates the authenticated student's target career path.
+     * Preserves any previous advisorFeedback; when the student already has a planned roadmap and
+     * was APPROVED or NEEDS_REVISION, moves planStatus to PENDING_APPROVAL and notifies the advisor.
      */
     public CareerPathDTO updateTargetCareer(Long careerPathId) {
         User student = degreeAuditService.resolveCurrentStudent();
@@ -171,20 +340,86 @@ public class StudentPlannerService {
                 .orElseThrow(() -> new IllegalArgumentException("Career path not found with ID: " + careerPathId));
 
         student.setTargetCareer(careerPath);
-        userRepository.save(student);
+        List<StudentCoursePlan> plans = studentCoursePlanRepository.findByStudentOrderBySemesterNumberAscCourse_CodeAsc(student);
+        AcademicPlanStatus previousStatus = student.getPlanStatus();
+        boolean triggersReapproval = !plans.isEmpty()
+                && (previousStatus == AcademicPlanStatus.APPROVED || previousStatus == AcademicPlanStatus.NEEDS_REVISION);
+
+        if (triggersReapproval) {
+            student.setPlanStatus(AcademicPlanStatus.PENDING_APPROVAL);
+        }
+
+        User saved = userRepository.save(student);
+
+        if (triggersReapproval) {
+            String reason = "Updated target career to " + careerPath.getTitle() + " — pending advisor re-approval.";
+            planReviewHistoryRepository.save(new PlanReviewHistory(
+                    saved,
+                    saved.getFullName(),
+                    "STUDENT",
+                    AcademicPlanStatus.PENDING_APPROVAL,
+                    reason,
+                    ZonedDateTime.now(ZoneOffset.UTC)
+            ));
+            publishPlanSubmitted(saved, plans, reason);
+        }
+
         return toCareerDto(careerPath);
     }
 
     /**
-     * Submits the authenticated student's plan for advisor review.
+     * Submits the authenticated student's plan for advisor review while preserving prior advisor feedback.
      */
     public void submitPlanForApproval() {
         User student = degreeAuditService.resolveCurrentStudent();
-        if (studentCoursePlanRepository.countByStudent(student) == 0) {
+        if (student.getPlanStatus() == AcademicPlanStatus.PENDING_APPROVAL) {
+            throw new IllegalStateException("Your degree plan is already pending advisor approval.");
+        }
+        List<StudentCoursePlan> plans = studentCoursePlanRepository.findByStudentOrderBySemesterNumberAscCourse_CodeAsc(student);
+        if (plans.isEmpty()) {
             throw new IllegalStateException("Add at least one course to your degree plan before submitting for approval.");
         }
         student.setPlanStatus(AcademicPlanStatus.PENDING_APPROVAL);
-        userRepository.save(student);
+        User saved = userRepository.save(student);
+
+        String reason = "Submitted degree plan (" + plans.size() + " course(s)) for advisor review.";
+        planReviewHistoryRepository.save(new PlanReviewHistory(
+                saved,
+                saved.getFullName(),
+                "STUDENT",
+                AcademicPlanStatus.PENDING_APPROVAL,
+                reason,
+                ZonedDateTime.now(ZoneOffset.UTC)
+        ));
+
+        publishPlanSubmitted(saved, plans, reason);
+    }
+
+    private void publishPlanSubmitted(User student, List<StudentCoursePlan> plans, String reason) {
+        if (student.getAssignedAdvisor() == null) {
+            return;
+        }
+        CareerPath career = student.getTargetCareer();
+        DegreeAuditService.CareerReadinessBreakdown readiness =
+                DegreeAuditService.computeCareerReadiness(career, plans);
+
+        eventPublisher.publishEvent(new PlanSubmittedEvent(
+                student.getId(),
+                student.getAssignedAdvisor().getId(),
+                student.getFullName(),
+                student.getEmail(),
+                student.getRegistrationNumber(),
+                student.getProgram(),
+                plans.size(),
+                career != null ? career.getTitle() : "Not Selected",
+                career != null ? career.getDemandLevel() : null,
+                career != null ? career.getAverageSalaryRange() : null,
+                career != null ? career.getDescription() : null,
+                readiness.weightedReadinessPercent(),
+                readiness.projectedReadinessPercent(),
+                readiness.missingSkills(),
+                reason
+        ));
     }
 
     private void resetPlanStatusIfEditedAfterApproval(User student) {
@@ -205,7 +440,7 @@ public class StudentPlannerService {
         String normalized = grade.trim().toUpperCase(Locale.ROOT);
         if (!degreeAuditService.isValidGrade(normalized)) {
             throw new IllegalArgumentException(
-                    "Invalid grade '" + grade + "'. Allowed grades: A, B+, B, C+, C, D, F.");
+                    "Invalid grade '" + grade + "'. Allowed grades: A, B+, B, C, D, F.");
         }
         return normalized;
     }
@@ -222,6 +457,10 @@ public class StudentPlannerService {
         dto.setPrerequisiteCodes(course.getPrerequisites().stream()
                 .map(Course::getCode)
                 .sorted()
+                .toList());
+        dto.setPrerequisites(course.getPrerequisites().stream()
+                .sorted(Comparator.comparing(Course::getCode))
+                .map(p -> new CourseBadgeDTO(p.getId(), p.getCode(), p.getTitle(), p.getCredits(), p.getCategory(), false))
                 .toList());
         dto.setSkillNames(course.getSkills().stream()
                 .map(Skill::getName)

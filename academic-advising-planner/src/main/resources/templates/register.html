@@ -19,7 +19,7 @@
                 </svg>
             </div>
             <h1 class="auth-title">Student Account Registration</h1>
-            <p class="auth-subtitle">Enroll in the Academic Advising &amp; Career Path Planner</p>
+            <p class="auth-subtitle">Enroll in the EduPath Academic Advising &amp; Career Path Planner</p>
         </div>
 
         <div th:if="${registrationError}" class="alert alert-error" role="alert" th:text="${registrationError}">
@@ -38,18 +38,18 @@
                            type="text"
                            th:field="*{fullName}"
                            class="form-control"
-                           placeholder="e.g. Jordan Taylor"
+                           placeholder="e.g. Amina Hassan"
                            required>
                     <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}">Full name error</span>
                 </div>
 
                 <div class="form-group form-group-full">
-                    <label class="form-label" for="email">University Email</label>
+                    <label class="form-label" for="email">Email Address (Gmail, Yahoo, or .ac.tz)</label>
                     <input id="email"
                            type="email"
                            th:field="*{email}"
                            class="form-control"
-                           placeholder="e.g. jordan.taylor@portal.edu"
+                           placeholder="e.g. amina.hassan@atc.ac.tz or amina@gmail.com"
                            required>
                     <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">Email error</span>
                 </div>
@@ -60,7 +60,7 @@
                            type="text"
                            th:field="*{registrationNumber}"
                            class="form-control"
-                           placeholder="e.g. CS-2026-042"
+                           placeholder="e.g. ATC-BCS-2026-042"
                            required>
                     <span class="field-error" th:if="${#fields.hasErrors('registrationNumber')}" th:errors="*{registrationNumber}">Reg number error</span>
                 </div>
@@ -69,46 +69,87 @@
                     <label class="form-label" for="currentYear">Current Year of Study</label>
                     <select id="currentYear" th:field="*{currentYear}" class="form-control" required>
                         <option value="" disabled selected>Select year</option>
-                        <option value="1">Year 1 (Freshman)</option>
-                        <option value="2">Year 2 (Sophomore)</option>
-                        <option value="3">Year 3 (Junior)</option>
-                        <option value="4">Year 4 (Senior)</option>
+                        <option value="1">Year 1</option>
+                        <option value="2">Year 2</option>
+                        <option value="3">Year 3</option>
+                        <option value="4">Year 4</option>
                     </select>
                     <span class="field-error" th:if="${#fields.hasErrors('currentYear')}" th:errors="*{currentYear}">Year error</span>
                 </div>
 
                 <div class="form-group form-group-full">
-                    <label class="form-label" for="program">Academic Program</label>
-                    <select id="program" th:field="*{program}" class="form-control" required>
-                        <option value="" disabled selected>Select your degree program</option>
-                        <option value="BSc Computer Science">BSc Computer Science</option>
-                        <option value="BSc Software Engineering">BSc Software Engineering</option>
-                        <option value="BSc Data Science & AI">BSc Data Science &amp; AI</option>
-                        <option value="BSc Information Systems">BSc Information Systems</option>
-                        <option value="BSc Cybersecurity">BSc Cybersecurity</option>
+                    <label class="form-label" for="academicLevel">Academic Level (UQF / NTA)</label>
+                    <select id="academicLevel" th:field="*{academicLevel}" class="form-control" required>
+                        <option value="" disabled selected>Select UQF / NTA level</option>
+                        <option th:each="lvl : ${academicLevels}"
+                                th:value="${lvl}"
+                                th:text="${lvl.displayLabel}">Bachelor Degree — UQF Level 8</option>
                     </select>
-                    <span class="field-error" th:if="${#fields.hasErrors('program')}" th:errors="*{program}">Program error</span>
+                    <span class="field-error" th:if="${#fields.hasErrors('academicLevel')}" th:errors="*{academicLevel}">Level error</span>
+                </div>
+
+                <div class="form-group form-group-full">
+                    <label class="form-label" for="academicProgramId">Academic Program</label>
+                    <select id="academicProgramId" th:field="*{academicProgramId}" class="form-control" required>
+                        <option value="" disabled selected>Select your degree / diploma program</option>
+                        <option th:each="prog : ${academicPrograms}"
+                                th:value="${prog.id}"
+                                th:text="${prog.code + ' — ' + prog.name + ' (' + prog.requiredCredits + ' cr)'}">
+                            BCS — BSc in Computer Science (360 cr)
+                        </option>
+                    </select>
+                    <span class="field-error" th:if="${#fields.hasErrors('academicProgramId')}" th:errors="*{academicProgramId}">Program error</span>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label" for="password">Password</label>
-                    <input id="password"
-                           type="password"
-                           th:field="*{password}"
-                           class="form-control"
-                           placeholder="At least 6 characters"
-                           required>
+                    <div class="password-input-wrap">
+                        <input id="password"
+                               type="password"
+                               th:field="*{password}"
+                               class="form-control"
+                               placeholder="At least 6 characters"
+                               required>
+                        <button type="button"
+                                class="password-toggle-btn"
+                                data-password-toggle="password"
+                                aria-label="Show password">
+                            <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
                     <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Password error</span>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label" for="confirmPassword">Confirm Password</label>
-                    <input id="confirmPassword"
-                           type="password"
-                           th:field="*{confirmPassword}"
-                           class="form-control"
-                           placeholder="Re-enter password"
-                           required>
+                    <div class="password-input-wrap">
+                        <input id="confirmPassword"
+                               type="password"
+                               th:field="*{confirmPassword}"
+                               class="form-control"
+                               placeholder="Re-enter password"
+                               required>
+                        <button type="button"
+                                class="password-toggle-btn"
+                                data-password-toggle="confirmPassword"
+                                aria-label="Show confirm password">
+                            <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
                     <span class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}">Confirm error</span>
                 </div>
             </div>
@@ -123,5 +164,6 @@
             <a th:href="@{/login}" style="font-weight: 600;">Back to sign in</a>
         </div>
     </main>
+<script th:src="@{/js/app.js}"></script>
 </body>
 </html>

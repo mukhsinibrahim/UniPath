@@ -15,9 +15,12 @@ public class CareerExplorerDTO {
     private String demandLevel;
     private boolean targetCareer;
     private int readinessPercent;
+    private int projectedReadinessPercent;
     private List<String> acquiredSkills = new ArrayList<>();
+    private List<String> inProgressSkills = new ArrayList<>();
     private List<String> missingSkills = new ArrayList<>();
     private List<String> recommendedCourseCodes = new ArrayList<>();
+    private List<CourseBadgeDTO> recommendedCourses = new ArrayList<>();
 
     public CareerExplorerDTO() {
     }
@@ -78,12 +81,28 @@ public class CareerExplorerDTO {
         this.readinessPercent = readinessPercent;
     }
 
+    public int getProjectedReadinessPercent() {
+        return projectedReadinessPercent;
+    }
+
+    public void setProjectedReadinessPercent(int projectedReadinessPercent) {
+        this.projectedReadinessPercent = projectedReadinessPercent;
+    }
+
     public List<String> getAcquiredSkills() {
         return acquiredSkills;
     }
 
     public void setAcquiredSkills(List<String> acquiredSkills) {
         this.acquiredSkills = acquiredSkills;
+    }
+
+    public List<String> getInProgressSkills() {
+        return inProgressSkills;
+    }
+
+    public void setInProgressSkills(List<String> inProgressSkills) {
+        this.inProgressSkills = inProgressSkills != null ? inProgressSkills : new ArrayList<>();
     }
 
     public List<String> getMissingSkills() {
@@ -100,5 +119,13 @@ public class CareerExplorerDTO {
 
     public void setRecommendedCourseCodes(List<String> recommendedCourseCodes) {
         this.recommendedCourseCodes = recommendedCourseCodes;
+    }
+
+    public List<CourseBadgeDTO> getRecommendedCourses() {
+        return recommendedCourses;
+    }
+
+    public void setRecommendedCourses(List<CourseBadgeDTO> recommendedCourses) {
+        this.recommendedCourses = recommendedCourses != null ? recommendedCourses : new ArrayList<>();
     }
 }

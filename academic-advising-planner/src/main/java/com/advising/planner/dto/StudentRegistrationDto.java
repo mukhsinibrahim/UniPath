@@ -1,5 +1,6 @@
 package com.advising.planner.dto;
 
+import com.advising.planner.model.AcademicLevel;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -17,13 +18,16 @@ public class StudentRegistrationDto {
     private String fullName;
 
     @NotBlank(message = "Email address is required")
-    @Email(message = "Enter a valid university email address")
+    @Email(message = "Enter a valid email address (Gmail, Yahoo, or .ac.tz)")
     private String email;
 
     @NotBlank(message = "Registration number is required")
     private String registrationNumber;
 
-    @NotBlank(message = "Academic program is required")
+    private AcademicLevel academicLevel;
+
+    private Long academicProgramId;
+
     private String program;
 
     @NotNull(message = "Current year is required")
@@ -71,6 +75,22 @@ public class StudentRegistrationDto {
 
     public void setProgram(String program) {
         this.program = program;
+    }
+
+    public AcademicLevel getAcademicLevel() {
+        return academicLevel;
+    }
+
+    public void setAcademicLevel(AcademicLevel academicLevel) {
+        this.academicLevel = academicLevel;
+    }
+
+    public Long getAcademicProgramId() {
+        return academicProgramId;
+    }
+
+    public void setAcademicProgramId(Long academicProgramId) {
+        this.academicProgramId = academicProgramId;
     }
 
     public Integer getCurrentYear() {

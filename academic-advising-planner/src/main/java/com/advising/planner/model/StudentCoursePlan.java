@@ -48,6 +48,9 @@ public class StudentCoursePlan {
     @Column(nullable = true, length = 5)
     private String grade;
 
+    @Column(name = "grade_verified", nullable = false)
+    private boolean gradeVerified = false;
+
     public StudentCoursePlan() {
     }
 
@@ -105,6 +108,14 @@ public class StudentCoursePlan {
 
     public void setGrade(String grade) {
         this.grade = grade;
+    }
+
+    public boolean isGradeVerified() {
+        return gradeVerified;
+    }
+
+    public void setGradeVerified(boolean gradeVerified) {
+        this.gradeVerified = gradeVerified;
     }
 
     @Override

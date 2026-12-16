@@ -141,6 +141,34 @@
                     </div>
                 </article>
             </section>
+
+            <!-- Recent Advisor Alerts & Notifications (Fix #7) -->
+            <section class="card" aria-label="Recent Advisor Notifications">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Recent Alerts &amp; Notifications</h3>
+                        <p class="section-subtitle">Plan submissions, appointment bookings, and student updates</p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(dashboard.recentNotifications) + ' Recent'}">0 Recent</span>
+                </div>
+
+                <div class="placeholder-list" th:if="${!#lists.isEmpty(dashboard.recentNotifications)}">
+                    <div class="placeholder-item" th:each="notif : ${dashboard.recentNotifications}">
+                        <div>
+                            <div class="placeholder-item-title">
+                                <span th:text="${notif.title}">Notification</span>
+                                <span class="badge badge-pending" th:if="${!notif.readFlag}" style="margin-left: 6px;">Unread</span>
+                            </div>
+                            <div class="placeholder-item-sub" th:text="${notif.message}">Message</div>
+                        </div>
+                        <a th:href="@{/notifications/{id}/open(id=${notif.id})}" class="btn btn-secondary btn-sm">Open</a>
+                    </div>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(dashboard.recentNotifications)}">
+                    No advisor notifications yet. Student plan submissions and appointment alerts will appear here.
+                </div>
+            </section>
         </main>
     </div>
 </div>

@@ -18,6 +18,21 @@ public class UserResponseDTO {
     private Long assignedAdvisorId;
     private String assignedAdvisorName;
     private long assignedStudentCount;
+    private boolean enabled = true;
+    private String accountStatus = "ACTIVE";
+    private String avatarUrl;
+    private Long academicProgramId;
+    private String academicProgramCode;
+    private String academicProgramName;
+    private String academicLevelLabel;
+    private String academicRank;
+    private String institutionStatus;
+    private String highestQualification;
+    private Integer yearsOfExperience;
+    private String specialization;
+    private String bioSummary;
+    private String cvFileUrl;
+    private String approvalStatus;
 
     public UserResponseDTO() {
     }
@@ -108,5 +123,125 @@ public class UserResponseDTO {
 
     public void setAssignedStudentCount(long assignedStudentCount) {
         this.assignedStudentCount = assignedStudentCount;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public String getAccountStatus() {
+        return accountStatus;
+    }
+
+    public void setAccountStatus(String accountStatus) {
+        this.accountStatus = accountStatus;
+    }
+
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
+    }
+
+    public Long getAcademicProgramId() {
+        return academicProgramId;
+    }
+
+    public void setAcademicProgramId(Long academicProgramId) {
+        this.academicProgramId = academicProgramId;
+    }
+
+    public String getAcademicProgramCode() {
+        return academicProgramCode;
+    }
+
+    public void setAcademicProgramCode(String academicProgramCode) {
+        this.academicProgramCode = academicProgramCode;
+    }
+
+    public String getAcademicProgramName() {
+        return academicProgramName;
+    }
+
+    public void setAcademicProgramName(String academicProgramName) {
+        this.academicProgramName = academicProgramName;
+    }
+
+    public String getAcademicLevelLabel() {
+        return academicLevelLabel;
+    }
+
+    public void setAcademicLevelLabel(String academicLevelLabel) {
+        this.academicLevelLabel = academicLevelLabel;
+    }
+
+    public String getAcademicRank() {
+        return academicRank;
+    }
+
+    public void setAcademicRank(String academicRank) {
+        this.academicRank = academicRank;
+    }
+
+    public String getInstitutionStatus() {
+        return institutionStatus;
+    }
+
+    public void setInstitutionStatus(String institutionStatus) {
+        this.institutionStatus = institutionStatus;
+    }
+
+    public String getHighestQualification() {
+        return highestQualification;
+    }
+
+    public void setHighestQualification(String highestQualification) {
+        this.highestQualification = highestQualification;
+    }
+
+    public Integer getYearsOfExperience() {
+        return yearsOfExperience;
+    }
+
+    public void setYearsOfExperience(Integer yearsOfExperience) {
+        this.yearsOfExperience = yearsOfExperience;
+    }
+
+    public String getSpecialization() {
+        return specialization;
+    }
+
+    public void setSpecialization(String specialization) {
+        this.specialization = specialization;
+    }
+
+    public String getBioSummary() {
+        return bioSummary;
+    }
+
+    public void setBioSummary(String bioSummary) {
+        this.bioSummary = bioSummary;
+    }
+
+    public String getCvFileUrl() {
+        return cvFileUrl;
+    }
+
+    public void setCvFileUrl(String cvFileUrl) {
+        this.cvFileUrl = cvFileUrl;
+    }
+
+    public String getApprovalStatus() {
+        return approvalStatus;
+    }
+
+    public void setApprovalStatus(String approvalStatus) {
+        this.approvalStatus = approvalStatus;
     }
 }

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Advisor Registration | EduPath</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body class="auth-page">
+    <main class="auth-card auth-card-wide">
+        <div class="auth-header">
+            <div class="auth-logo" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                    <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                </svg>
+            </div>
+            <h1 class="auth-title">Academic Advisor Application</h1>
+            <p class="auth-subtitle">Apply with your credentials &amp; CV PDF for administrator review</p>
+        </div>
+
+        <nav class="auth-role-tabs" aria-label="Registration Type">
+            <a th:href="@{/register}" class="auth-role-tab">Register as Student</a>
+            <a th:href="@{/register/advisor}" class="auth-role-tab active">Register as Academic Advisor</a>
+        </nav>
+
+        <div th:if="${registrationError}" class="alert alert-error" role="alert" th:text="${registrationError}">
+            Application failed.
+        </div>
+
+        <div th:if="${cvError}" class="alert alert-error" role="alert" th:text="${cvError}">
+            CV error.
+        </div>
+
+        <div th:if="${#fields.hasErrors('advisorRegistrationDto.*')}" class="alert alert-error" role="alert">
+            Please correct the highlighted fields below before submitting.
+        </div>
+
+        <form th:action="@{/register/advisor}"
+              th:object="${advisorRegistrationDto}"
+              method="post"
+              enctype="multipart/form-data">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label" for="advFullName">Full Name</label>
+                    <input id="advFullName"
+                           type="text"
+                           th:field="*{fullName}"
+                           class="form-control"
+                           placeholder="e.g. Dr. Juma Mwinyi"
+                           required>
+                    <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="advEmail">Email Address</label>
+                    <input id="advEmail"
+                           type="email"
+                           th:field="*{email}"
+                           class="form-control"
+                           placeholder="e.g. juma.mwinyi@atc.ac.tz"
+                           required>
+                    <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="advDepartment">Department</label>
+                    <input id="advDepartment"
+                           type="text"
+                           th:field="*{department}"
+                           class="form-control"
+                           placeholder="e.g. Computer Science & IT"
+                           required>
+                    <span class="field-error" th:if="${#fields.hasErrors('department')}" th:errors="*{department}"></span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="academicRank">Academic Rank</label>
+                    <select id="academicRank" th:field="*{academicRank}" class="form-control" required>
+                        <option value="" disabled selected>Select rank</option>
+                        <option th:each="rank : ${academicRanks}"
+                                th:value="${rank}"
+                                th:text="${rank}">Lecturer</option>
+                    </select>
+                    <span class="field-error" th:if="${#fields.hasErrors('academicRank')}" th:errors="*{academicRank}"></span>
+                </div>
+
+                <div class="form-group form-group-full">
+                    <label class="form-label" for="institutionStatus">Institution &amp; Current/Former Status</label>
+                    <input id="institutionStatus"
+                           type="text"
+                           th:field="*{institutionStatus}"
+                           class="form-control"
+                           placeholder="e.g. Current Lecturer at Arusha Technical College (ATC) or Former Senior Lecturer at UDSM"
+                           required>
+                    <span class="field-error" th:if="${#fields.hasErrors('institutionStatus')}" th:errors="*{institutionStatus}"></span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="highestQualification">Highest Qualification</label>
+                    <input id="highestQualification"
+                           type="text"
+                           th:field="*{highestQualification}"
+                           class="form-control"
+                           placeholder="e.g. MSc in Computer Science"
+                           required>
+                    <span class="field-error" th:if="${#fields.hasErrors('highestQualification')}" th:errors="*{highestQualification}"></span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="yearsOfExperience">Years of Experience</label>
+                    <input id="yearsOfExperience"
+                           type="number"
+                           min="0"
+                           max="60"
+                           th:field="*{yearsOfExperience}"
+                           class="form-control"
+                           required>
+                    <span class="field-error" th:if="${#fields.hasErrors('yearsOfExperience')}" th:errors="*{yearsOfExperience}"></span>
+                </div>
+
+                <div class="form-group form-group-full">
+                    <label class="form-label" for="specialization">Specialization Areas</label>
+                    <input id="specialization"
+                           type="text"
+                           th:field="*{specialization}"
+                           class="form-control"
+                           placeholder="e.g. Software Engineering, Databases, Cloud Architecture">
+                </div>
+
+                <div class="form-group form-group-full">
+                    <label class="form-label" for="bioSummary">Short Academic / Mentoring Bio</label>
+                    <textarea id="bioSummary"
+                              th:field="*{bioSummary}"
+                              class="form-control"
+                              rows="3"
+                              placeholder="Summarize your teaching, advising, or industry mentoring background..."></textarea>
+                </div>
+
+                <div class="form-group form-group-full">
+                    <label class="form-label" for="cvFile">Academic CV Upload (PDF only, max 5 MB)</label>
+                    <input id="cvFile"
+                           type="file"
+                           name="cvFile"
+                           accept=".pdf,application/pdf"
+                           class="form-control"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="advPassword">Password</label>
+                    <div class="password-input-wrap">
+                        <input id="advPassword"
+                               type="password"
+                               th:field="*{password}"
+                               class="form-control"
+                               placeholder="At least 6 characters"
+                               required>
+                        <button type="button"
+                                class="password-toggle-btn"
+                                data-password-toggle="advPassword"
+                                aria-label="Show password">
+                            <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="advConfirmPassword">Confirm Password</label>
+                    <div class="password-input-wrap">
+                        <input id="advConfirmPassword"
+                               type="password"
+                               th:field="*{confirmPassword}"
+                               class="form-control"
+                               placeholder="Re-enter password"
+                               required>
+                        <button type="button"
+                                class="password-toggle-btn"
+                                data-password-toggle="advConfirmPassword"
+                                aria-label="Show confirm password">
+                            <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <span class="field-error" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}"></span>
+                </div>
+            </div>
+
+            <div style="margin-top: var(--space-5);">
+                <button type="submit" class="btn btn-primary btn-full">Submit Advisor Application</button>
+            </div>
+        </form>
+
+        <div class="auth-footer">
+            Already approved?
+            <a th:href="@{/login}" style="font-weight: 600;">Back to sign in</a>
+        </div>
+    </main>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

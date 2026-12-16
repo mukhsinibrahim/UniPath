@@ -20,6 +20,9 @@
         <main class="page-content">
             <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
             <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+            <div id="inviteCopyToast" class="alert alert-success" role="status" style="display: none;">
+                Advisor invite link copied to clipboard.
+            </div>
 
             <!-- Tabs & Primary Action -->
             <section class="toolbar" aria-label="Users and Advisors Tabs">
@@ -32,6 +35,12 @@
                     </button>
                     <button type="button"
                             class="tab-button"
+                            th:classappend="${activeTab == 'pending'} ? ' active'"
+                            data-tab-btn="pending">
+                        Pending Advisor Applications (<span th:text="${#lists.size(pendingAdvisors)}">0</span>)
+                    </button>
+                    <button type="button"
+                            class="tab-button"
                             th:classappend="${activeTab == 'students'} ? ' active'"
                             data-tab-btn="students">
                         Students (<span th:text="${#lists.size(students)}">1</span>)
@@ -39,6 +48,7 @@
                 </div>
 
                 <div class="toolbar-actions">
+                    <button type="button" id="copyAdvisorInviteBtn" class="btn btn-secondary">Copy Advisor Invite Link</button>
                     <button type="button" class="btn btn-primary" data-modal-open="advisorModal">+ Add Advisor</button>
                 </div>
             </section>
@@ -50,7 +60,7 @@
                 <div class="section-header">
                     <div>
                         <h3 class="section-title">Faculty Advisors</h3>
-                        <p class="section-subtitle">Manage academic advisor accounts and monitor advisee cohort loads</p>
+                        <p class="section-subtitle">Manage academic advisor credentials, caseloads, and active/retired lifecycle without losing appointment history</p>
                     </div>
                 </div>
 
@@ -58,28 +68,138 @@
                     <table class="data-table">
                         <thead>
                         <tr>
-                            <th>Full Name</th>
-                            <th>Email</th>
+                            <th>Advisor</th>
+                            <th>Rank &amp; Institution</th>
                             <th>Department</th>
                             <th>Assigned Students</th>
                             <th>Status</th>
+                            <th>Lifecycle Actions</th>
                         </tr>
                         </thead>
                         <tbody>
                         <tr th:each="adv : ${advisors}">
-                            <td style="font-weight: 600;" th:text="${adv.fullName}">Dr. Sarah Jenkins</td>
-                            <td th:text="${adv.email}">advisor@portal.edu</td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${adv.fullName}">Dr. Sarah Jenkins</div>
+                                <div class="section-subtitle" th:text="${adv.email}">advisor@portal.edu</div>
+                                <a th:if="${adv.cvFileUrl != null and !#strings.isEmpty(adv.cvFileUrl)}"
+                                   th:href="@{${adv.cvFileUrl}}"
+                                   target="_blank"
+                                   rel="noopener"
+                                   class="btn-link-sm">View CV (PDF)</a>
+                            </td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${adv.academicRank != null ? adv.academicRank : 'Lecturer'}">Lecturer</div>
+                                <div class="section-subtitle" th:text="${adv.institutionStatus != null ? adv.institutionStatus : 'Faculty Advisor'}">ATC</div>
+                            </td>
                             <td th:text="${adv.department != null ? adv.department : 'Computer Science'}">Computer Science</td>
                             <td>
                                 <span class="badge badge-role" th:text="${adv.assignedStudentCount + ' Students'}">1 Students</span>
                             </td>
-                            <td><span class="badge badge-approved">Active</span></td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${adv.enabled} ? ' badge-approved' : (${adv.accountStatus == 'RETIRED'} ? ' badge-pending' : ' badge-error')"
+                                      th:text="${adv.accountStatus}">ACTIVE</span>
+                            </td>
+                            <td>
+                                <div class="table-actions" style="flex-wrap: wrap;">
+                                    <form th:if="${adv.enabled}"
+                                          th:action="@{/admin/users/advisors/{id}/deactivate(id=${adv.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <input type="hidden" name="status" value="DEACTIVATED">
+                                        <button type="submit" class="btn btn-danger-soft btn-sm">Deactivate</button>
+                                    </form>
+                                    <form th:if="${adv.enabled}"
+                                          th:action="@{/admin/users/advisors/{id}/deactivate(id=${adv.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <input type="hidden" name="status" value="RETIRED">
+                                        <button type="submit" class="btn btn-secondary btn-sm">Mark Retired</button>
+                                    </form>
+                                    <form th:if="${!adv.enabled}"
+                                          th:action="@{/admin/users/advisors/{id}/reactivate(id=${adv.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit" class="btn btn-primary btn-sm">Reactivate</button>
+                                    </form>
+                                </div>
+                            </td>
                         </tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="empty-state" th:if="${#lists.isEmpty(advisors)}">
                     No advisors registered yet. Click <strong>+ Add Advisor</strong> to create an advisor account.
+                </div>
+            </section>
+
+            <!-- Pending Advisor Applications Panel -->
+            <section class="card tab-panel"
+                     th:classappend="${activeTab == 'pending'} ? ' active'"
+                     data-tab-panel="pending">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Pending Advisor Applications</h3>
+                        <p class="section-subtitle">Inspect self-registered advisor credentials, review uploaded PDF CVs, and approve or reject accounts</p>
+                    </div>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(pendingAdvisors)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Applicant</th>
+                            <th>Rank &amp; Qualification</th>
+                            <th>Institution &amp; Bio</th>
+                            <th>CV Document</th>
+                            <th>Decision</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="app : ${pendingAdvisors}">
+                            <td>
+                                <div style="font-weight: 600;" th:text="${app.fullName}">Applicant</div>
+                                <div class="section-subtitle" th:text="${app.email}">applicant@atc.ac.tz</div>
+                                <div class="section-subtitle" th:text="${'Dept: ' + (app.department ?: 'N/A')}">Dept</div>
+                            </td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${app.academicRank}">Lecturer</div>
+                                <div class="section-subtitle" th:text="${app.highestQualification}">MSc</div>
+                                <div class="section-subtitle" th:text="${(app.yearsOfExperience ?: 1) + ' yr(s) experience'}">5 yr(s) experience</div>
+                            </td>
+                            <td>
+                                <div style="font-weight: 500;" th:text="${app.institutionStatus}">Institution Status</div>
+                                <div class="section-subtitle" th:if="${app.specialization != null}" th:text="${'Focus: ' + app.specialization}">Focus</div>
+                                <div class="section-subtitle" th:if="${app.bioSummary != null}" th:text="${app.bioSummary}">Bio</div>
+                            </td>
+                            <td>
+                                <a th:if="${app.cvFileUrl != null and !#strings.isEmpty(app.cvFileUrl)}"
+                                   th:href="@{${app.cvFileUrl}}"
+                                   target="_blank"
+                                   rel="noopener"
+                                   class="btn btn-secondary btn-sm">Open CV PDF</a>
+                                <span th:if="${app.cvFileUrl == null or #strings.isEmpty(app.cvFileUrl)}" class="section-subtitle">No CV</span>
+                            </td>
+                            <td>
+                                <div class="table-actions">
+                                    <form th:action="@{/admin/users/advisors/{id}/approve(id=${app.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+                                    </form>
+                                    <form th:action="@{/admin/users/advisors/{id}/reject(id=${app.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit" class="btn btn-danger-soft btn-sm">Reject</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="empty-state" th:if="${#lists.isEmpty(pendingAdvisors)}">
+                    No pending advisor applications to review.
                 </div>
             </section>
 
@@ -90,7 +210,7 @@
                 <div class="section-header">
                     <div>
                         <h3 class="section-title">Student Directory &amp; Advisor Assignment</h3>
-                        <p class="section-subtitle">Assign each student to an academic advisor for degree plan review</p>
+                        <p class="section-subtitle">Assign each student to an active academic advisor for degree plan review</p>
                     </div>
                 </div>
 
@@ -100,7 +220,7 @@
                         <tr>
                             <th>Student</th>
                             <th>Reg No</th>
-                            <th>Program</th>
+                            <th>Program &amp; Level</th>
                             <th>Year</th>
                             <th>Current Advisor</th>
                             <th>Assign Advisor</th>
@@ -113,7 +233,10 @@
                                 <div class="section-subtitle" th:text="${stu.email}">student@portal.edu</div>
                             </td>
                             <td style="font-weight: 600; white-space: nowrap;" th:text="${stu.registrationNumber != null ? stu.registrationNumber : 'Pending'}">CS-2026-001</td>
-                            <td th:text="${stu.program != null ? stu.program : 'BSc Computer Science'}">BSc Computer Science</td>
+                            <td>
+                                <div th:text="${stu.program != null ? stu.program : 'BSc in Computer Science'}">BSc in Computer Science</div>
+                                <div class="section-subtitle" th:if="${stu.academicLevelLabel != null}" th:text="${stu.academicLevelLabel}">UQF Level 8</div>
+                            </td>
                             <td th:text="${stu.currentYear != null ? 'Year ' + stu.currentYear : '—'}">Year 2</td>
                             <td>
                                 <span th:if="${stu.assignedAdvisorName != null}" class="badge badge-approved" th:text="${stu.assignedAdvisorName}">Dr. Sarah Jenkins</span>
@@ -125,7 +248,7 @@
                                       class="inline-assign-form">
                                     <select name="advisorId" class="form-control" aria-label="Select advisor">
                                         <option value="">-- Select Advisor --</option>
-                                        <option th:each="adv : ${advisors}"
+                                        <option th:each="adv : ${activeAdvisors}"
                                                 th:value="${adv.id}"
                                                 th:selected="${stu.assignedAdvisorId != null and stu.assignedAdvisorId == adv.id}"
                                                 th:text="${adv.fullName + ' (' + adv.department + ')'}">
@@ -171,7 +294,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="advisorEmail" class="form-label">University Email</label>
+                        <label for="advisorEmail" class="form-label">Email Address</label>
                         <input id="advisorEmail" type="email" th:field="*{email}" class="form-control" placeholder="e.g. m.vance@portal.edu" required>
                         <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
                     </div>
@@ -199,5 +322,53 @@
 </div>
 
 <script th:src="@{/js/app.js}"></script>
+<script>
+    (function () {
+        'use strict';
+        document.addEventListener('DOMContentLoaded', function () {
+            var copyBtn = document.getElementById('copyAdvisorInviteBtn');
+            var toast = document.getElementById('inviteCopyToast');
+            if (!copyBtn) {
+                return;
+            }
+            copyBtn.addEventListener('click', function () {
+                var inviteUrl = window.location.origin + '/register/advisor';
+                function showToast() {
+                    if (toast) {
+                        toast.textContent = 'Advisor invite link copied: ' + inviteUrl;
+                        toast.style.display = 'block';
+                        setTimeout(function () {
+                            toast.style.display = 'none';
+                        }, 4000);
+                    }
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(inviteUrl).then(showToast).catch(function () {
+                        fallbackCopy(inviteUrl, showToast);
+                    });
+                } else {
+                    fallbackCopy(inviteUrl, showToast);
+                }
+            });
+
+            function fallbackCopy(text, onDone) {
+                var textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                } catch (e) {
+                    // Ignore if copy is blocked
+                }
+                document.body.removeChild(textarea);
+                onDone();
+            }
+        });
+    })();
+</script>
 </body>
 </html>

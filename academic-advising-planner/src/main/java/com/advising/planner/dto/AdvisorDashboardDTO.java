@@ -15,6 +15,7 @@ public class AdvisorDashboardDTO {
     private long dispatchedNotificationsCount;
     private List<AdvisorStudentSummaryDTO> pendingPlanStudents = new ArrayList<>();
     private List<AppointmentDTO> upcomingAppointments = new ArrayList<>();
+    private List<NotificationDTO> recentNotifications = new ArrayList<>();
 
     public AdvisorDashboardDTO() {
     }
@@ -73,5 +74,13 @@ public class AdvisorDashboardDTO {
 
     public void setUpcomingAppointments(List<AppointmentDTO> upcomingAppointments) {
         this.upcomingAppointments = upcomingAppointments;
+    }
+
+    public List<NotificationDTO> getRecentNotifications() {
+        return recentNotifications;
+    }
+
+    public void setRecentNotifications(List<NotificationDTO> recentNotifications) {
+        this.recentNotifications = recentNotifications != null ? recentNotifications : new ArrayList<>();
     }
 }
