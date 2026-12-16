@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
@@ -153,6 +154,20 @@ public class StudentProfileController {
             redirectAttributes.addFlashAttribute("passwordErrorMessage", ex.getMessage());
         }
         return "redirect:/student/profile#security";
+    }
+
+    @PostMapping("/avatar")
+    public String uploadAvatar(
+            @RequestParam("avatarFile") MultipartFile avatarFile,
+            RedirectAttributes redirectAttributes) {
+        try {
+            studentContactService.updateAvatar(avatarFile);
+            redirectAttributes.addFlashAttribute("avatarSuccessMessage",
+                    "Profile picture updated successfully.");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("avatarErrorMessage", ex.getMessage());
+        }
+        return "redirect:/student/profile";
     }
 
     private void populateProfileModel(Model model) {

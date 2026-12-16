@@ -1,10 +1,12 @@
 package com.advising.planner.service;
 
 import com.advising.planner.dto.CareerPathDTO;
+import com.advising.planner.model.AcademicProgram;
 import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.Course;
 import com.advising.planner.model.Skill;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.AcademicProgramRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.SkillRepository;
@@ -30,16 +32,19 @@ public class CareerPathService {
     private final SkillRepository skillRepository;
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
+    private final AcademicProgramRepository academicProgramRepository;
 
     public CareerPathService(
             CareerPathRepository careerPathRepository,
             SkillRepository skillRepository,
             CourseRepository courseRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            AcademicProgramRepository academicProgramRepository) {
         this.careerPathRepository = careerPathRepository;
         this.skillRepository = skillRepository;
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
+        this.academicProgramRepository = academicProgramRepository;
     }
 
     @Transactional(readOnly = true)
@@ -102,6 +107,12 @@ public class CareerPathService {
         for (User student : linkedStudents) {
             student.setTargetCareer(null);
             userRepository.save(student);
+        }
+
+        List<AcademicProgram> linkedPrograms = academicProgramRepository.findByCareerPaths_Id(id);
+        for (AcademicProgram program : linkedPrograms) {
+            program.getCareerPaths().remove(careerPath);
+            academicProgramRepository.save(program);
         }
 
         careerPath.getRequiredSkills().clear();

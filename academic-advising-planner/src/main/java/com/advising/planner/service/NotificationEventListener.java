@@ -2,6 +2,7 @@ package com.advising.planner.service;
 
 import com.advising.planner.event.AppointmentEvent;
 import com.advising.planner.event.PlanReviewedEvent;
+import com.advising.planner.event.PlanSubmittedEvent;
 import com.advising.planner.model.AcademicPlanStatus;
 import com.advising.planner.model.AppointmentStatus;
 import com.advising.planner.model.ContactType;
@@ -73,40 +74,40 @@ public class NotificationEventListener {
                     ? UTC_DISPLAY_FORMAT.format(event.startTimeUtc().withZoneSameInstant(ZoneOffset.UTC))
                     : "Scheduled slot";
 
+            String credentialsBlock = buildMeetingCredentialsText(event);
+            String noteSuffix = (event.note() != null && !event.note().isBlank())
+                    ? " Note: " + event.note().trim()
+                    : "";
+
+            // 1. Dispatch to Student (In-App + Email + verified/opted-in SMS/WhatsApp)
             String studentSubject = buildStudentAppointmentSubject(event.newStatus());
             String studentBody = String.format(
-                    "Appointment #%d (%s) with %s at %s (%s) is now %s.%s",
+                    "Appointment #%d (%s) with %s at %s is now %s. %s%s",
                     event.appointmentId(),
                     event.meetingAgenda(),
                     advisor.getFullName(),
                     timeLabel,
-                    event.locationOrLink(),
                     event.newStatus().getDisplayLabel(),
-                    (event.note() != null && !event.note().isBlank()) ? " Note: " + event.note() : ""
+                    credentialsBlock,
+                    noteSuffix
             );
-
             dispatchToStudentChannels(student, studentSubject, studentBody, "/student/advising");
 
-            // Notify advisor on student booking or cancellation
-            boolean initiatedByStudent = event.actorEmail() != null
-                    && event.actorEmail().equalsIgnoreCase(student.getEmail());
-            if (initiatedByStudent || event.newStatus() == AppointmentStatus.PENDING) {
-                String advisorSubject = event.newStatus() == AppointmentStatus.CANCELLED
-                        ? "Appointment Cancelled by Student"
-                        : "New Advising Appointment Request";
-                String advisorBody = String.format(
-                        "%s (%s) %s appointment #%d: '%s' on %s (%s).",
-                        student.getFullName(),
-                        student.getEmail(),
-                        event.newStatus() == AppointmentStatus.CANCELLED ? "cancelled" : "requested",
-                        event.appointmentId(),
-                        event.meetingAgenda(),
-                        timeLabel,
-                        event.locationOrLink()
-                );
-                inAppChannel.dispatch(advisor, advisorSubject, advisorBody, advisor.getEmail(), "/advisor/appointments");
-                emailChannel.dispatch(advisor, advisorSubject, advisorBody, advisor.getEmail());
-            }
+            // 2. Always dispatch Email + In-App to Advisor for every appointment event
+            String advisorSubject = buildAdvisorAppointmentSubject(event, student);
+            String advisorBody = String.format(
+                    "Appointment #%d with %s (%s) — '%s' on %s is now %s. %s%s",
+                    event.appointmentId(),
+                    student.getFullName(),
+                    student.getEmail(),
+                    event.meetingAgenda(),
+                    timeLabel,
+                    event.newStatus().getDisplayLabel(),
+                    credentialsBlock,
+                    noteSuffix
+            );
+            inAppChannel.dispatch(advisor, advisorSubject, advisorBody, advisor.getEmail(), "/advisor/appointments");
+            emailChannel.dispatch(advisor, advisorSubject, advisorBody, advisor.getEmail());
         } catch (Exception ex) {
             log.error("Failed to dispatch appointment notification for appointmentId={}", event.appointmentId(), ex);
         }
@@ -128,18 +129,82 @@ public class NotificationEventListener {
                     ? "Academic Degree Plan Approved"
                     : "Academic Plan Revision Requested";
 
+            String feedbackText = (event.advisorFeedback() != null && !event.advisorFeedback().isBlank())
+                    ? "\n\nAdvisor Feedback: " + event.advisorFeedback().trim()
+                    : "";
+
             String body = String.format(
                     "%s updated your degree plan status to %s.%s",
                     advisorName,
                     event.newStatus().getDisplayLabel(),
-                    (event.advisorFeedback() != null && !event.advisorFeedback().isBlank())
-                            ? " Feedback: " + event.advisorFeedback()
-                            : ""
+                    feedbackText
             );
 
             dispatchToStudentChannels(student, subject, body, "/student/planner");
         } catch (Exception ex) {
             log.error("Failed to dispatch plan review notification for studentId={}", event.studentId(), ex);
+        }
+    }
+
+    @Async
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPlanSubmittedEvent(PlanSubmittedEvent event) {
+        try {
+            if (event.advisorId() == null) {
+                return;
+            }
+            User advisor = userRepository.findById(event.advisorId()).orElse(null);
+            if (advisor == null) {
+                return;
+            }
+
+            String regNo = event.registrationNumber() != null ? event.registrationNumber() : "N/A";
+            String program = event.programName() != null ? event.programName() : "Degree Program";
+            String careerTitle = (event.targetCareerTitle() != null && !event.targetCareerTitle().isBlank())
+                    ? event.targetCareerTitle()
+                    : "Not Selected";
+            String demand = (event.careerDemandLevel() != null && !event.careerDemandLevel().isBlank())
+                    ? event.careerDemandLevel() + " Demand"
+                    : "Standard";
+            String salary = (event.careerSalaryRange() != null && !event.careerSalaryRange().isBlank())
+                    ? event.careerSalaryRange()
+                    : "Market Range";
+            String careerDesc = (event.careerDescription() != null && !event.careerDescription().isBlank())
+                    ? event.careerDescription()
+                    : "No career description provided.";
+            String missingSkillsText = (event.missingSkills() != null && !event.missingSkills().isEmpty())
+                    ? String.join(", ", event.missingSkills())
+                    : "None — all required skills covered!";
+            String reasonLine = (event.submissionReason() != null && !event.submissionReason().isBlank())
+                    ? event.submissionReason()
+                    : ("Submitted academic degree plan with " + event.totalCoursesCount() + " course(s).");
+
+            String subject = "Student Plan Submitted for Review";
+            String body = String.format(
+                    "%s (%s, %s — %s) — %s%n%n"
+                            + "Target Career: %s (%s | %s)%n"
+                            + "Career Summary: %s%n"
+                            + "Career Readiness: %d%% weighted current (%d%% projected with planned courses)%n"
+                            + "Missing Skills: %s",
+                    event.studentName(),
+                    regNo,
+                    event.studentEmail(),
+                    program,
+                    reasonLine,
+                    careerTitle,
+                    demand,
+                    salary,
+                    careerDesc,
+                    event.weightedReadinessPercent(),
+                    event.projectedReadinessPercent(),
+                    missingSkillsText
+            );
+
+            inAppChannel.dispatch(advisor, subject, body, advisor.getEmail(), "/advisor/students");
+            emailChannel.dispatch(advisor, subject, body, advisor.getEmail());
+        } catch (Exception ex) {
+            log.error("Failed to dispatch plan submission notification for studentId={}", event.studentId(), ex);
         }
     }
 
@@ -185,12 +250,46 @@ public class NotificationEventListener {
         }
     }
 
+    private String buildMeetingCredentialsText(AppointmentEvent event) {
+        String platform = (event.meetingPlatform() != null && !event.meetingPlatform().isBlank())
+                ? event.meetingPlatform().trim()
+                : "In-Person";
+        StringBuilder sb = new StringBuilder();
+        sb.append("Platform: ").append(platform);
+
+        if (event.meetingLink() != null && !event.meetingLink().isBlank()) {
+            sb.append(" | Join Link: ").append(event.meetingLink().trim());
+        } else if (event.locationOrLink() != null && !event.locationOrLink().isBlank()) {
+            sb.append(" | Location: ").append(event.locationOrLink().trim());
+        }
+        if (event.meetingId() != null && !event.meetingId().isBlank()) {
+            sb.append(" | Meeting ID: ").append(event.meetingId().trim());
+        }
+        if (event.meetingPasscode() != null && !event.meetingPasscode().isBlank()) {
+            sb.append(" | Passcode: ").append(event.meetingPasscode().trim());
+        }
+        return sb.toString();
+    }
+
     private String buildStudentAppointmentSubject(AppointmentStatus status) {
         return switch (status) {
             case PENDING -> "Advising Session Requested";
             case CONFIRMED -> "Advising Session Confirmed";
             case COMPLETED -> "Advising Session Completed";
             case CANCELLED -> "Advising Session Cancelled";
+        };
+    }
+
+    private String buildAdvisorAppointmentSubject(AppointmentEvent event, User student) {
+        boolean initiatedByStudent = event.actorEmail() != null
+                && event.actorEmail().equalsIgnoreCase(student.getEmail());
+        return switch (event.newStatus()) {
+            case PENDING -> "New Advising Appointment Request";
+            case CONFIRMED -> "Advising Appointment Confirmed";
+            case COMPLETED -> "Advising Appointment Completed";
+            case CANCELLED -> initiatedByStudent
+                    ? "Appointment Cancelled by Student"
+                    : "Advising Appointment Cancelled";
         };
     }
 

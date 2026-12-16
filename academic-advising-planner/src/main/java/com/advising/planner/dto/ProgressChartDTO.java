@@ -20,6 +20,7 @@ public class ProgressChartDTO {
 
     private String targetCareerTitle;
     private int skillMatchPercentage;
+    private int projectedReadinessPercent;
     private List<String> matchedSkills = new ArrayList<>();
     private List<String> missingSkills = new ArrayList<>();
     private List<String> skillChartLabels = new ArrayList<>();
@@ -114,6 +115,14 @@ public class ProgressChartDTO {
 
     public void setSkillMatchPercentage(int skillMatchPercentage) {
         this.skillMatchPercentage = skillMatchPercentage;
+    }
+
+    public int getProjectedReadinessPercent() {
+        return projectedReadinessPercent;
+    }
+
+    public void setProjectedReadinessPercent(int projectedReadinessPercent) {
+        this.projectedReadinessPercent = projectedReadinessPercent;
     }
 
     public List<String> getMatchedSkills() {

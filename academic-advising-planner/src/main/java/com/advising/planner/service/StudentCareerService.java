@@ -1,11 +1,11 @@
 package com.advising.planner.service;
 
 import com.advising.planner.dto.CareerExplorerDTO;
+import com.advising.planner.dto.CourseBadgeDTO;
 import com.advising.planner.dto.CourseRecommendationDTO;
+import com.advising.planner.model.AcademicProgram;
 import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.Course;
-import com.advising.planner.model.PlanCourseStatus;
-import com.advising.planner.model.Skill;
 import com.advising.planner.model.StudentCoursePlan;
 import com.advising.planner.model.User;
 import com.advising.planner.repository.CareerPathRepository;
@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -45,20 +46,38 @@ public class StudentCareerService {
     }
 
     public List<CareerExplorerDTO> getCareerExplorerCards() {
+        return getCareerExplorerCards(false);
+    }
+
+    public List<CareerExplorerDTO> getCareerExplorerCards(boolean showAll) {
         User student = degreeAuditService.resolveCurrentStudent();
         List<StudentCoursePlan> plans = studentCoursePlanRepository.findByStudentOrderBySemesterNumberAsc(student);
 
-        Set<Long> studentSkillIds = plans.stream()
-                .filter(p -> p.getStatus() == PlanCourseStatus.IN_PROGRESS
-                        || (p.getStatus() == PlanCourseStatus.COMPLETED && !"F".equalsIgnoreCase(p.getGrade())))
-                .flatMap(p -> p.getCourse().getSkills().stream())
-                .map(Skill::getId)
+        Set<Long> plannedCourseIds = plans.stream()
+                .map(StudentCoursePlan::getCourse)
+                .filter(java.util.Objects::nonNull)
+                .map(Course::getId)
+                .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
 
         Long targetCareerId = student.getTargetCareer() != null ? student.getTargetCareer().getId() : null;
+        AcademicProgram program = student.getAcademicProgram();
 
-        return careerPathRepository.findAllByOrderByTitleAsc().stream()
-                .map(career -> toExplorerDto(career, studentSkillIds, targetCareerId))
+        List<CareerPath> baseCareers;
+        if (!showAll && program != null && !program.getCareerPaths().isEmpty()) {
+            Set<CareerPath> scoped = new LinkedHashSet<>(program.getCareerPaths());
+            if (student.getTargetCareer() != null) {
+                scoped.add(student.getTargetCareer());
+            }
+            baseCareers = scoped.stream()
+                    .sorted(Comparator.comparing(CareerPath::getTitle))
+                    .toList();
+        } else {
+            baseCareers = careerPathRepository.findAllByOrderByTitleAsc();
+        }
+
+        return baseCareers.stream()
+                .map(career -> toExplorerDto(career, plans, plannedCourseIds, targetCareerId))
                 .sorted(Comparator.comparing(CareerExplorerDTO::isTargetCareer).reversed()
                         .thenComparingInt(CareerExplorerDTO::getReadinessPercent).reversed()
                         .thenComparing(CareerExplorerDTO::getTitle))
@@ -70,24 +89,25 @@ public class StudentCareerService {
         return recommendationStrategy.recommendCourses(student);
     }
 
-    private CareerExplorerDTO toExplorerDto(CareerPath career, Set<Long> studentSkillIds, Long targetCareerId) {
-        List<Skill> required = career.getRequiredSkills().stream()
-                .sorted(Comparator.comparing(Skill::getName))
-                .toList();
+    private CareerExplorerDTO toExplorerDto(
+            CareerPath career,
+            List<StudentCoursePlan> plans,
+            Set<Long> plannedCourseIds,
+            Long targetCareerId) {
 
-        List<String> acquired = required.stream()
-                .filter(s -> studentSkillIds.contains(s.getId()))
-                .map(Skill::getName)
-                .toList();
+        DegreeAuditService.CareerReadinessBreakdown breakdown =
+                DegreeAuditService.computeCareerReadiness(career, plans);
 
-        List<String> missing = required.stream()
-                .filter(s -> !studentSkillIds.contains(s.getId()))
-                .map(Skill::getName)
+        List<CourseBadgeDTO> recommendedCourses = career.getRecommendedCourses().stream()
+                .sorted(Comparator.comparing(Course::getCode))
+                .map(c -> new CourseBadgeDTO(
+                        c.getId(),
+                        c.getCode(),
+                        c.getTitle(),
+                        c.getCredits(),
+                        c.getCategory(),
+                        plannedCourseIds.contains(c.getId())))
                 .toList();
-
-        int readiness = required.isEmpty()
-                ? 0
-                : (int) Math.round((acquired.size() * 100.0) / required.size());
 
         CareerExplorerDTO dto = new CareerExplorerDTO();
         dto.setId(career.getId());
@@ -96,13 +116,16 @@ public class StudentCareerService {
         dto.setAverageSalaryRange(career.getAverageSalaryRange());
         dto.setDemandLevel(career.getDemandLevel());
         dto.setTargetCareer(targetCareerId != null && targetCareerId.equals(career.getId()));
-        dto.setReadinessPercent(readiness);
-        dto.setAcquiredSkills(acquired);
-        dto.setMissingSkills(missing);
+        dto.setReadinessPercent(breakdown.weightedReadinessPercent());
+        dto.setProjectedReadinessPercent(breakdown.projectedReadinessPercent());
+        dto.setAcquiredSkills(breakdown.acquiredSkills());
+        dto.setInProgressSkills(breakdown.inProgressSkills());
+        dto.setMissingSkills(breakdown.missingSkills());
         dto.setRecommendedCourseCodes(career.getRecommendedCourses().stream()
                 .map(Course::getCode)
                 .sorted()
                 .toList());
+        dto.setRecommendedCourses(recommendedCourses);
         return dto;
     }
 }

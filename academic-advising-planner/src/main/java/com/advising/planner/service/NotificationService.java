@@ -2,6 +2,7 @@ package com.advising.planner.service;
 
 import com.advising.planner.dto.DeliveryLogDTO;
 import com.advising.planner.dto.NotificationDTO;
+import com.advising.planner.dto.UserResponseDTO;
 import com.advising.planner.model.Notification;
 import com.advising.planner.model.NotificationDeliveryLog;
 import com.advising.planner.model.User;
@@ -61,7 +62,39 @@ public class NotificationService {
     }
 
     @PreAuthorize("isAuthenticated()")
+    @Transactional(readOnly = true)
+    public List<NotificationDTO> getAllNotificationsForCurrentUser() {
+        User currentUser = resolveCurrentUserOrNull();
+        if (currentUser == null) {
+            return List.of();
+        }
+        return notificationRepository.findByRecipientOrderByCreatedAtDesc(currentUser).stream()
+                .map(this::toNotificationDto)
+                .toList();
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @Transactional(readOnly = true)
+    public UserResponseDTO getCurrentUserDto() {
+        User user = resolveCurrentUserOrThrow();
+        UserResponseDTO dto = new UserResponseDTO();
+        dto.setId(user.getId());
+        dto.setFullName(user.getFullName());
+        dto.setEmail(user.getEmail());
+        dto.setRole(user.getRole());
+        dto.setAvatarUrl(user.getAvatarUrl());
+        dto.setDepartment(user.getDepartment());
+        dto.setProgram(user.getProgram());
+        dto.setRegistrationNumber(user.getRegistrationNumber());
+        return dto;
+    }
+    @PreAuthorize("isAuthenticated()")
     public void markAsRead(Long notificationId) {
+        markAsReadAndGet(notificationId);
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    public NotificationDTO markAsReadAndGet(Long notificationId) {
         User currentUser = resolveCurrentUserOrThrow();
         Notification notification = notificationRepository.findByIdAndRecipient(notificationId, currentUser)
                 .orElseThrow(() -> {
@@ -72,8 +105,9 @@ public class NotificationService {
                 });
         if (!notification.isReadFlag()) {
             notification.setReadFlag(true);
-            notificationRepository.save(notification);
+            notification = notificationRepository.saveAndFlush(notification);
         }
+        return toNotificationDto(notification);
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -82,7 +116,31 @@ public class NotificationService {
         List<Notification> unread = notificationRepository.findByRecipientAndReadFlagFalse(currentUser);
         if (!unread.isEmpty()) {
             unread.forEach(n -> n.setReadFlag(true));
-            notificationRepository.saveAll(unread);
+            notificationRepository.saveAllAndFlush(unread);
+        }
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    public void deleteNotification(Long notificationId) {
+        User currentUser = resolveCurrentUserOrThrow();
+        Notification notification = notificationRepository.findByIdAndRecipient(notificationId, currentUser)
+                .orElseThrow(() -> {
+                    if (notificationRepository.existsById(notificationId)) {
+                        return new AccessDeniedException("You cannot delete another user's notification.");
+                    }
+                    return new IllegalArgumentException("Notification not found.");
+                });
+        notificationRepository.delete(notification);
+        notificationRepository.flush();
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    public void clearAllNotificationsForCurrentUser() {
+        User currentUser = resolveCurrentUserOrThrow();
+        List<Notification> all = notificationRepository.findByRecipientOrderByCreatedAtDesc(currentUser);
+        if (!all.isEmpty()) {
+            notificationRepository.deleteAll(all);
+            notificationRepository.flush();
         }
     }
 

@@ -27,7 +27,11 @@
                     <div class="welcome-meta">
                         <span>Reg No: <strong th:text="${currentUser.registrationNumber != null ? currentUser.registrationNumber : 'Pending'}">CS-2026-001</strong></span>
                         <span class="meta-divider">&bull;</span>
-                        <span th:text="${currentUser.program != null ? currentUser.program : 'BSc Computer Science'}">BSc Computer Science</span>
+                        <span th:text="${currentUser.program != null ? currentUser.program : 'BSc in Computer Science'}">BSc in Computer Science</span>
+                        <th:block th:if="${dashboard?.academicLevelLabel != null}">
+                            <span class="meta-divider">&bull;</span>
+                            <span th:text="${dashboard.academicLevelLabel}">Bachelor Degree — UQF Level 8</span>
+                        </th:block>
                         <span class="meta-divider">&bull;</span>
                         <span th:text="${currentUser.currentYear != null ? 'Year ' + currentUser.currentYear : 'Year 1'}">Year 2</span>
                     </div>
@@ -95,6 +99,44 @@
                 </div>
             </section>
 
+            <!-- Dual Banner Display: Pending Approval + Persistent Advisor Feedback -->
+            <section th:if="${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'}"
+                     class="status-banner-pending"
+                     aria-label="Awaiting Advisor Approval Banner">
+                <div>
+                    <div class="feedback-banner-title">
+                        Awaiting Advisor Approval
+                        <span class="badge badge-pending" style="margin-left: 8px;">Pending Review</span>
+                    </div>
+                    <div class="feedback-banner-text">
+                        Awaiting Advisor Approval — Your updated degree roadmap / target career selection is pending advisor review.
+                    </div>
+                </div>
+            </section>
+
+            <section th:if="${dashboard != null and !#strings.isEmpty(dashboard.advisorFeedback)}"
+                     class="feedback-banner"
+                     th:classappend="${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' is-revision'"
+                     aria-label="Latest Advisor Feedback">
+                <div>
+                    <div class="feedback-banner-title">
+                        Latest Advisor Feedback
+                        <span class="badge"
+                              style="margin-left: 8px;"
+                              th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                              th:text="${dashboard?.planStatusLabel ?: 'Draft'}">Needs Revision</span>
+                    </div>
+                    <div class="feedback-banner-text" th:text="${dashboard.advisorFeedback}">Advisor feedback</div>
+                    <div class="section-subtitle" style="margin-top: 4px;">
+                        <span th:text="${'From: ' + (dashboard.assignedAdvisorName ?: 'Academic Advisor')}">From: Dr. Sarah Jenkins</span>
+                        <th:block th:if="${dashboard?.advisorFeedbackAt != null}">
+                            <span>&bull;</span>
+                            <span th:text="${#temporals.format(dashboard.advisorFeedbackAt, 'dd MMM yyyy HH:mm') + ' UTC'}">16 Dec 2026 10:00 UTC</span>
+                        </th:block>
+                    </div>
+                </div>
+            </section>
+
             <!-- 4 Live KPI Cards -->
             <section class="kpi-grid" aria-label="Academic Summary Metrics">
                 <!-- KPI 1: Cumulative GPA -->
@@ -102,12 +144,12 @@
                     <div class="kpi-header">
                         <span class="kpi-label">Cumulative GPA</span>
                         <span class="badge"
-                              th:classappend="${dashboard.cumulativeGpa >= 3.0} ? ' badge-approved' : (${dashboard.gradedCredits == 0} ? ' badge-role' : ' badge-pending')"
-                              th:text="${dashboard.academicStanding}">Dean's List</span>
+                              th:classappend="${dashboard.cumulativeGpa >= 3.5} ? ' badge-approved' : (${dashboard.gradedCredits == 0} ? ' badge-role' : ' badge-pending')"
+                              th:text="${dashboard.degreeClassification != null ? dashboard.degreeClassification : dashboard.academicStanding}">First Class</span>
                     </div>
                     <div class="kpi-value">
-                        <span th:text="${#numbers.formatDecimal(dashboard.cumulativeGpa, 1, 2)}">3.75</span>
-                        <span style="font-size: 14px; font-weight: 500; color: var(--color-text-muted);">/ 4.00</span>
+                        <span th:text="${#numbers.formatDecimal(dashboard.cumulativeGpa, 1, 2)}">4.50</span>
+                        <span style="font-size: 14px; font-weight: 500; color: var(--color-text-muted);">/ 5.00</span>
                     </div>
                     <div class="kpi-sub">
                         Based on <span th:text="${dashboard.gradedCredits}">6</span> graded credits
@@ -151,11 +193,12 @@
                 <article class="card kpi-card">
                     <div class="kpi-header">
                         <span class="kpi-label">Target Career</span>
-                        <span class="badge badge-career" th:text="${dashboard.skillMatchPercentage + '% Match'}">75% Match</span>
+                        <span class="badge badge-career" th:text="${dashboard.skillMatchPercentage + '% Match'}">63% Match</span>
                     </div>
                     <div class="kpi-value-sm kpi-career-value" th:text="${dashboard.targetCareerTitle}">Backend Software Engineer</div>
                     <div class="kpi-sub">
-                        <span th:text="${#lists.size(dashboard.matchedSkills)}">3</span> matched &bull;
+                        <span th:text="${dashboard.projectedReadinessPercent + '% projected'}">75% projected</span> &bull;
+                        <span th:text="${#lists.size(dashboard.matchedSkills)}">3</span> covered &bull;
                         <span th:text="${#lists.size(dashboard.missingSkills)}">1</span> skill gap
                     </div>
                 </article>
@@ -168,7 +211,17 @@
                               th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
                               th:text="${dashboard?.planStatusLabel ?: 'Draft'}">Draft</span>
                     </div>
-                    <div class="kpi-value-sm" th:text="${dashboard.assignedAdvisorName}">Dr. Sarah Jenkins</div>
+                    <div class="kpi-value-sm">
+                        <button th:if="${dashboard?.assignedAdvisorCard != null}"
+                                type="button"
+                                class="advisor-trigger-link"
+                                data-modal-open="advisorQuickViewModal">
+                            <span th:text="${dashboard.assignedAdvisorName}">Dr. Sarah Jenkins</span>
+                            <span class="advisor-trigger-hint">View Profile</span>
+                        </button>
+                        <span th:unless="${dashboard?.assignedAdvisorCard != null}"
+                              th:text="${dashboard.assignedAdvisorName}">Pending Assignment</span>
+                    </div>
                     <div class="kpi-sub">
                         Core: <strong th:text="${dashboard.coreCredits}">13</strong> cr &bull;
                         Elective: <strong th:text="${dashboard.electiveCredits}">0</strong> cr
@@ -204,7 +257,8 @@
                                 <strong th:text="${dashboard.targetCareerTitle}">Backend Software Engineer</strong>
                             </p>
                         </div>
-                        <span class="badge badge-career" th:text="${dashboard.skillMatchPercentage + '% Ready'}">75% Ready</span>
+                        <span class="badge badge-career"
+                              th:text="${dashboard.skillMatchPercentage + '% Ready (' + dashboard.projectedReadinessPercent + '% Projected)'}">63% Ready</span>
                     </div>
                     <div class="chart-canvas-wrap chart-canvas-wrap-sm">
                         <canvas id="skillReadinessChart" aria-label="Career Skill Readiness Horizontal Bar Chart"></canvas>
@@ -212,10 +266,11 @@
                     <div class="skill-breakdown-row">
                         <div>
                             <div class="career-meta-label">Acquired / In Progress</div>
-                            <div class="pill-group" style="margin-top: 6px;" th:if="${!#lists.isEmpty(dashboard.matchedSkills)}">
-                                <span class="pill pill-skill" th:each="s : ${dashboard.matchedSkills}" th:text="${s}">Java</span>
+                            <div class="pill-group" style="margin-top: 6px;" th:if="${!#lists.isEmpty(dashboard.acquiredSkills) or !#lists.isEmpty(dashboard.inProgressSkills)}">
+                                <span class="pill pill-skill-acquired" th:each="s : ${dashboard.acquiredSkills}" th:text="${s}" title="Completed (100% weight)">Java</span>
+                                <span class="pill pill-skill-progress" th:each="s : ${dashboard.inProgressSkills}" th:text="${s + ' (50%)'}" title="In Progress (50% weight)">Data Structures (50%)</span>
                             </div>
-                            <span class="section-subtitle" th:if="${#lists.isEmpty(dashboard.matchedSkills)}">None yet</span>
+                            <span class="section-subtitle" th:if="${#lists.isEmpty(dashboard.acquiredSkills) and #lists.isEmpty(dashboard.inProgressSkills)}">None yet</span>
                         </div>
                         <div>
                             <div class="career-meta-label">Missing Career Skills</div>
@@ -223,6 +278,17 @@
                                 <span class="pill pill-missing" th:each="s : ${dashboard.missingSkills}" th:text="${s}">Spring Boot</span>
                             </div>
                             <span class="section-subtitle" th:if="${#lists.isEmpty(dashboard.missingSkills)}">All required skills covered!</span>
+                        </div>
+                    </div>
+                    <div class="career-meta-block" style="margin-top: 12px;" th:if="${!#lists.isEmpty(dashboard.targetCareerRecommendedCourses)}">
+                        <span class="career-meta-label">Recommended Track Courses</span>
+                        <div class="pill-group">
+                            <span class="pill course-code-tip"
+                                  th:each="rc : ${dashboard.targetCareerRecommendedCourses}"
+                                  th:classappend="${rc.inStudentPlan} ? ' pill-skill-acquired' : ' pill-prereq'"
+                                  th:text="${rc.code}"
+                                  th:attr="data-course-name=${rc.title}"
+                                  th:title="${rc.code + ' — ' + rc.title}">CS301</span>
                         </div>
                     </div>
                 </article>
@@ -287,6 +353,8 @@
         </main>
     </div>
 </div>
+
+<div th:replace="~{fragments/advisor-card-modal :: advisorCardModal(${dashboard?.assignedAdvisorCard})}"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
 <script th:src="@{/js/app.js}"></script>

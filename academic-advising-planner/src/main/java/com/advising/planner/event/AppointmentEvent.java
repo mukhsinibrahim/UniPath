@@ -17,6 +17,10 @@ public record AppointmentEvent(
         String meetingAgenda,
         ZonedDateTime startTimeUtc,
         String locationOrLink,
+        String meetingPlatform,
+        String meetingLink,
+        String meetingId,
+        String meetingPasscode,
         String actorEmail,
         String note
 ) {

@@ -1,5 +1,6 @@
 package com.advising.planner.service;
 
+import com.advising.planner.dto.CourseBadgeDTO;
 import com.advising.planner.dto.PlanCourseDTO;
 import com.advising.planner.dto.ProgressChartDTO;
 import com.advising.planner.dto.StudentDashboardDTO;
@@ -16,6 +17,7 @@ import com.advising.planner.model.Skill;
 import com.advising.planner.model.StudentContactMethod;
 import com.advising.planner.model.StudentCoursePlan;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.AdvisorProfileRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.StudentContactMethodRepository;
@@ -42,7 +44,8 @@ import java.util.stream.Collectors;
 
 /**
  * Student-only service providing GPA/credit audits, prerequisite validation,
- * career skill readiness calculation, and read-only "What-If" scenario simulation.
+ * career skill readiness calculation, and read-only "What-If" scenario
+ * simulation.
  */
 @Service
 @PreAuthorize("hasRole('STUDENT')")
@@ -50,16 +53,15 @@ import java.util.stream.Collectors;
 public class DegreeAuditService {
 
     private static final Map<String, Double> GRADE_SCALE = Map.of(
-            "A", 4.0,
-            "B+", 3.5,
+            "A", 5.0,
+            "B+", 4.0,
             "B", 3.0,
-            "C+", 2.5,
             "C", 2.0,
             "D", 1.0,
-            "F", 0.0
-    );
+            "F", 0.0);
 
     private final UserRepository userRepository;
+    private final AdvisorProfileRepository advisorProfileRepository;
     private final StudentCoursePlanRepository studentCoursePlanRepository;
     private final StudentContactMethodRepository studentContactMethodRepository;
     private final CourseRepository courseRepository;
@@ -67,19 +69,99 @@ public class DegreeAuditService {
 
     public DegreeAuditService(
             UserRepository userRepository,
+            AdvisorProfileRepository advisorProfileRepository,
             StudentCoursePlanRepository studentCoursePlanRepository,
             StudentContactMethodRepository studentContactMethodRepository,
             CourseRepository courseRepository,
             CareerPathRepository careerPathRepository) {
         this.userRepository = userRepository;
+        this.advisorProfileRepository = advisorProfileRepository;
         this.studentCoursePlanRepository = studentCoursePlanRepository;
         this.studentContactMethodRepository = studentContactMethodRepository;
         this.courseRepository = courseRepository;
         this.careerPathRepository = careerPathRepository;
     }
 
+    public record CareerReadinessBreakdown(
+            int weightedReadinessPercent,
+            int projectedReadinessPercent,
+            List<String> acquiredSkills,
+            List<String> inProgressSkills,
+            List<String> missingSkills) {
+    }
+
     /**
-     * Resolves the currently authenticated student directly from Spring Security context.
+     * Computes weighted career readiness:
+     * 1.0 for COMPLETED (non-F) courses, 0.5 for IN_PROGRESS courses, and 0.0 for
+     * PLANNED courses
+     * (with PLANNED included separately in projectedReadinessPercent).
+     */
+    public static CareerReadinessBreakdown computeCareerReadiness(CareerPath career, List<StudentCoursePlan> plans) {
+        if (career == null || career.getRequiredSkills() == null || career.getRequiredSkills().isEmpty()) {
+            return new CareerReadinessBreakdown(0, 0, List.of(), List.of(), List.of());
+        }
+
+        List<StudentCoursePlan> safePlans = plans != null ? plans : List.of();
+        Set<Long> completedSkillIds = safePlans.stream()
+                .filter(p -> p.getCourse() != null
+                        && p.getStatus() == PlanCourseStatus.COMPLETED
+                        && !"F".equalsIgnoreCase(p.getGrade()))
+                .flatMap(p -> p.getCourse().getSkills().stream())
+                .map(Skill::getId)
+                .collect(Collectors.toSet());
+
+        Set<Long> inProgressSkillIds = safePlans.stream()
+                .filter(p -> p.getCourse() != null && p.getStatus() == PlanCourseStatus.IN_PROGRESS)
+                .flatMap(p -> p.getCourse().getSkills().stream())
+                .map(Skill::getId)
+                .collect(Collectors.toSet());
+
+        Set<Long> plannedSkillIds = safePlans.stream()
+                .filter(p -> p.getCourse() != null && p.getStatus() == PlanCourseStatus.PLANNED)
+                .flatMap(p -> p.getCourse().getSkills().stream())
+                .map(Skill::getId)
+                .collect(Collectors.toSet());
+
+        List<Skill> requiredSkills = career.getRequiredSkills().stream()
+                .sorted(Comparator.comparing(Skill::getName))
+                .toList();
+
+        List<String> acquired = new ArrayList<>();
+        List<String> inProgress = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        double weightedSum = 0.0;
+        int projectedCount = 0;
+
+        for (Skill skill : requiredSkills) {
+            Long id = skill.getId();
+            boolean isCompleted = completedSkillIds.contains(id);
+            boolean isInProgress = !isCompleted && inProgressSkillIds.contains(id);
+            boolean isPlanned = plannedSkillIds.contains(id);
+
+            if (isCompleted) {
+                weightedSum += 1.0;
+                acquired.add(skill.getName());
+            } else if (isInProgress) {
+                weightedSum += 0.5;
+                inProgress.add(skill.getName());
+            } else {
+                missing.add(skill.getName());
+            }
+
+            if (isCompleted || isInProgress || isPlanned) {
+                projectedCount++;
+            }
+        }
+
+        int total = requiredSkills.size();
+        int weightedPercent = (int) Math.round((weightedSum * 100.0) / total);
+        int projectedPercent = (int) Math.round((projectedCount * 100.0) / total);
+        return new CareerReadinessBreakdown(weightedPercent, projectedPercent, acquired, inProgress, missing);
+    }
+
+    /**
+     * Resolves the currently authenticated student directly from Spring Security
+     * context.
      */
     public User resolveCurrentStudent() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -108,11 +190,34 @@ public class DegreeAuditService {
         }
     }
 
-    public Double gradeToPoints(String grade) {
+    public static Double resolveGradePoints(String grade) {
         if (grade == null || grade.isBlank()) {
             return null;
         }
         return GRADE_SCALE.get(grade.trim().toUpperCase(Locale.ROOT));
+    }
+
+    public static String classifyGpa(double gpa, int gradedCredits) {
+        if (gradedCredits == 0) {
+            return "No Grades Yet";
+        }
+        if (gpa >= 4.40) {
+            return "First Class";
+        }
+        if (gpa >= 3.50) {
+            return "Upper Second";
+        }
+        if (gpa >= 2.70) {
+            return "Lower Second";
+        }
+        if (gpa >= 2.00) {
+            return "Pass";
+        }
+        return "Below Pass";
+    }
+
+    public Double gradeToPoints(String grade) {
+        return resolveGradePoints(grade);
     }
 
     public boolean isValidGrade(String grade) {
@@ -120,10 +225,12 @@ public class DegreeAuditService {
     }
 
     /**
-     * Validates that every prerequisite of targetCourse is either COMPLETED (passing)
+     * Validates that every prerequisite of targetCourse is either COMPLETED
+     * (passing)
      * or scheduled in an earlier semester (semesterNumber < targetSemester).
      *
-     * @return list of unmet prerequisite descriptions (code + title), empty if satisfied.
+     * @return list of unmet prerequisite descriptions (code + title), empty if
+     *         satisfied.
      */
     public List<String> validatePrerequisites(User student, Course targetCourse, int targetSemester) {
         assertOwnership(student);
@@ -137,8 +244,7 @@ public class DegreeAuditService {
                         p -> p.getCourse().getId(),
                         p -> p,
                         (first, second) -> first,
-                        LinkedHashMap::new
-                ));
+                        LinkedHashMap::new));
 
         return targetCourse.getPrerequisites().stream()
                 .sorted(Comparator.comparing(Course::getCode))
@@ -158,7 +264,8 @@ public class DegreeAuditService {
     }
 
     /**
-     * Computes full GPA, credit audit, career readiness, and action alerts for the authenticated student.
+     * Computes full GPA, credit audit, career readiness, and action alerts for the
+     * authenticated student.
      */
     public StudentDashboardDTO getStudentDashboard() {
         User student = resolveCurrentStudent();
@@ -166,7 +273,8 @@ public class DegreeAuditService {
     }
 
     /**
-     * Computes chart-ready credit breakdown and career skill readiness data for Chart.js.
+     * Computes chart-ready credit breakdown and career skill readiness data for
+     * Chart.js.
      */
     public ProgressChartDTO getProgressChartData() {
         StudentDashboardDTO dashboard = getStudentDashboard();
@@ -184,24 +292,24 @@ public class DegreeAuditService {
                 dashboard.getEarnedCredits(),
                 dashboard.getInProgressCredits(),
                 dashboard.getPlannedCredits(),
-                dashboard.getRemainingCredits()
-        ));
+                dashboard.getRemainingCredits()));
 
         chart.setTargetCareerTitle(dashboard.getTargetCareerTitle());
         chart.setSkillMatchPercentage(dashboard.getSkillMatchPercentage());
+        chart.setProjectedReadinessPercent(dashboard.getProjectedReadinessPercent());
         chart.setMatchedSkills(dashboard.getMatchedSkills());
         chart.setMissingSkills(dashboard.getMissingSkills());
         chart.setSkillChartLabels(List.of("Earned / In-Progress Skills", "Missing Required Skills"));
         chart.setSkillChartCounts(List.of(
                 dashboard.getMatchedSkills().size(),
-                dashboard.getMissingSkills().size()
-        ));
+                dashboard.getMissingSkills().size()));
 
         return chart;
     }
 
     /**
-     * Convenience overload resolving the authenticated student before running the read-only simulation.
+     * Convenience overload resolving the authenticated student before running the
+     * read-only simulation.
      */
     public WhatIfResultDTO simulateWhatIf(WhatIfRequestDTO request) {
         User student = resolveCurrentStudent();
@@ -211,7 +319,8 @@ public class DegreeAuditService {
     }
 
     /**
-     * Read-only "What-If" scenario simulator implemented using Java Streams without saving anything to MySQL.
+     * Read-only "What-If" scenario simulator implemented using Java Streams without
+     * saving anything to MySQL.
      */
     public WhatIfResultDTO simulateWhatIf(User student, Long simulatedCareerId, List<Long> extraCourseIds) {
         assertOwnership(student);
@@ -219,14 +328,16 @@ public class DegreeAuditService {
         CareerPath simulatedCareer;
         if (simulatedCareerId != null) {
             simulatedCareer = careerPathRepository.findById(simulatedCareerId)
-                    .orElseThrow(() -> new IllegalArgumentException("Career path not found with ID: " + simulatedCareerId));
+                    .orElseThrow(
+                            () -> new IllegalArgumentException("Career path not found with ID: " + simulatedCareerId));
         } else if (student.getTargetCareer() != null) {
             simulatedCareer = student.getTargetCareer();
         } else {
             throw new IllegalArgumentException("Please select a Career Path to simulate.");
         }
 
-        List<StudentCoursePlan> currentPlans = studentCoursePlanRepository.findByStudentOrderBySemesterNumberAsc(student);
+        List<StudentCoursePlan> currentPlans = studentCoursePlanRepository
+                .findByStudentOrderBySemesterNumberAsc(student);
         Set<Long> existingCourseIds = currentPlans.stream()
                 .map(p -> p.getCourse().getId())
                 .collect(Collectors.toSet());
@@ -239,36 +350,57 @@ public class DegreeAuditService {
                 .sorted(Comparator.comparing(Course::getCode))
                 .toList();
 
-        // Current earned/in-progress skills via Java Streams
-        Set<Long> currentSkillIds = currentPlans.stream()
-                .filter(this::countsTowardSkills)
+        // Current weighted readiness (COMPLETED = 1.0, IN_PROGRESS = 0.5, PLANNED =
+        // 0.0)
+        Set<Long> completedSkillIds = currentPlans.stream()
+                .filter(p -> p.getCourse() != null
+                        && p.getStatus() == PlanCourseStatus.COMPLETED
+                        && !"F".equalsIgnoreCase(p.getGrade()))
                 .flatMap(p -> p.getCourse().getSkills().stream())
                 .map(Skill::getId)
                 .collect(Collectors.toSet());
 
-        // Simulated skills = current earned/in-progress skills + hypothetical extra courses' skills
-        Set<Long> simulatedSkillIds = java.util.stream.Stream.concat(
-                        currentSkillIds.stream(),
-                        extraCourses.stream().flatMap(c -> c.getSkills().stream()).map(Skill::getId)
-                )
+        Set<Long> inProgressSkillIds = currentPlans.stream()
+                .filter(p -> p.getCourse() != null && p.getStatus() == PlanCourseStatus.IN_PROGRESS)
+                .flatMap(p -> p.getCourse().getSkills().stream())
+                .map(Skill::getId)
+                .collect(Collectors.toSet());
+
+        Set<Long> extraSkillIds = extraCourses.stream()
+                .flatMap(c -> c.getSkills().stream())
+                .map(Skill::getId)
                 .collect(Collectors.toSet());
 
         List<Skill> requiredSkills = simulatedCareer.getRequiredSkills().stream()
                 .sorted(Comparator.comparing(Skill::getName))
                 .toList();
 
-        int currentReadiness = calculateSkillMatchPercent(requiredSkills, currentSkillIds);
-        int simulatedReadiness = calculateSkillMatchPercent(requiredSkills, simulatedSkillIds);
+        CareerReadinessBreakdown currentBreakdown = computeCareerReadiness(simulatedCareer, currentPlans);
+        int currentReadiness = currentBreakdown.weightedReadinessPercent();
 
-        List<String> matchedSkills = requiredSkills.stream()
-                .filter(skill -> simulatedSkillIds.contains(skill.getId()))
-                .map(Skill::getName)
-                .toList();
-
-        List<String> missingSkills = requiredSkills.stream()
-                .filter(skill -> !simulatedSkillIds.contains(skill.getId()))
-                .map(Skill::getName)
-                .toList();
+        double simWeightedSum = 0.0;
+        List<String> matchedSkills = new ArrayList<>();
+        List<String> missingSkills = new ArrayList<>();
+        for (Skill skill : requiredSkills) {
+            Long id = skill.getId();
+            double weight;
+            if (completedSkillIds.contains(id) || extraSkillIds.contains(id)) {
+                weight = 1.0;
+            } else if (inProgressSkillIds.contains(id)) {
+                weight = 0.5;
+            } else {
+                weight = 0.0;
+            }
+            simWeightedSum += weight;
+            if (weight > 0.0) {
+                matchedSkills.add(skill.getName());
+            } else {
+                missingSkills.add(skill.getName());
+            }
+        }
+        int simulatedReadiness = requiredSkills.isEmpty()
+                ? 0
+                : (int) Math.round((simWeightedSum * 100.0) / requiredSkills.size());
 
         int currentTotalCredits = currentPlans.stream()
                 .filter(p -> !(p.getStatus() == PlanCourseStatus.COMPLETED && "F".equalsIgnoreCase(p.getGrade())))
@@ -281,9 +413,8 @@ public class DegreeAuditService {
                 .sum();
 
         Set<Long> combinedCourseIds = java.util.stream.Stream.concat(
-                        existingCourseIds.stream(),
-                        extraCourses.stream().map(Course::getId)
-                )
+                existingCourseIds.stream(),
+                extraCourses.stream().map(Course::getId))
                 .collect(Collectors.toSet());
 
         List<String> prerequisiteWarnings = extraCourses.stream()
@@ -296,7 +427,8 @@ public class DegreeAuditService {
                     if (missingPrereqs.isEmpty()) {
                         return null;
                     }
-                    return course.getCode() + " (" + course.getTitle() + ") requires: " + String.join(", ", missingPrereqs);
+                    return course.getCode() + " (" + course.getTitle() + ") requires: "
+                            + String.join(", ", missingPrereqs);
                 })
                 .filter(Objects::nonNull)
                 .toList();
@@ -328,6 +460,20 @@ public class DegreeAuditService {
         dto.setProgram(user.getProgram());
         dto.setCurrentYear(user.getCurrentYear());
         dto.setDepartment(user.getDepartment());
+        dto.setEnabled(user.isEnabled());
+        dto.setAccountStatus(user.getAccountStatus());
+        dto.setAvatarUrl(user.getAvatarUrl());
+        if (user.getAcademicProgram() != null) {
+            dto.setAcademicProgramId(user.getAcademicProgram().getId());
+            dto.setAcademicProgramCode(user.getAcademicProgram().getCode());
+            dto.setAcademicProgramName(user.getAcademicProgram().getName());
+            if (user.getAcademicProgram().getLevel() != null) {
+                dto.setAcademicLevelLabel(user.getAcademicProgram().getLevel().getDisplayLabel());
+            }
+        }
+        if (user.getAcademicLevel() != null) {
+            dto.setAcademicLevelLabel(user.getAcademicLevel().getDisplayLabel());
+        }
         if (user.getAssignedAdvisor() != null) {
             dto.setAssignedAdvisorId(user.getAssignedAdvisor().getId());
             dto.setAssignedAdvisorName(user.getAssignedAdvisor().getFullName());
@@ -349,10 +495,16 @@ public class DegreeAuditService {
         dto.setStatus(plan.getStatus());
         dto.setStatusLabel(plan.getStatus().getDisplayLabel());
         dto.setGrade(plan.getGrade());
+        dto.setGradeVerified(plan.isGradeVerified());
         dto.setGpaPoints(plan.getStatus() == PlanCourseStatus.COMPLETED ? gradeToPoints(plan.getGrade()) : null);
         dto.setPrerequisiteCodes(course.getPrerequisites().stream()
                 .map(Course::getCode)
                 .sorted()
+                .toList());
+        dto.setPrerequisites(course.getPrerequisites().stream()
+                .sorted(Comparator.comparing(Course::getCode))
+                .map(p -> new CourseBadgeDTO(p.getId(), p.getCode(), p.getTitle(), p.getCredits(), p.getCategory(),
+                        false))
                 .toList());
         dto.setSkillNames(course.getSkills().stream()
                 .map(Skill::getName)
@@ -413,16 +565,7 @@ public class DegreeAuditService {
                 ? BigDecimal.valueOf(qualityPoints / gradedCredits).setScale(2, RoundingMode.HALF_UP).doubleValue()
                 : 0.0;
 
-        String standing;
-        if (gradedCredits == 0) {
-            standing = "No Grades Yet";
-        } else if (cumulativeGpa >= 3.5) {
-            standing = "Dean's List";
-        } else if (cumulativeGpa >= 2.0) {
-            standing = "Good Standing";
-        } else {
-            standing = "Academic Watch";
-        }
+        String classification = classifyGpa(cumulativeGpa, gradedCredits);
 
         int requiredCredits = student.getRequiredCredits() != null ? student.getRequiredCredits() : 120;
         int remainingCredits = Math.max(0, requiredCredits - earnedCredits - inProgressCredits - plannedCredits);
@@ -430,32 +573,38 @@ public class DegreeAuditService {
                 ? (int) Math.min(100, Math.round((earnedCredits * 100.0) / requiredCredits))
                 : 0;
 
-        // Skill readiness against targetCareer
+        // Skill readiness against targetCareer (weighted: COMPLETED=1.0, IN_PROGRESS=0.5, PLANNED=0.0)
         CareerPath targetCareer = student.getTargetCareer();
-        Set<Long> studentSkillIds = plans.stream()
-                .filter(this::countsTowardSkills)
-                .flatMap(p -> p.getCourse().getSkills().stream())
-                .map(Skill::getId)
+        CareerReadinessBreakdown readinessBreakdown = computeCareerReadiness(targetCareer, plans);
+
+        List<String> acquiredSkills = readinessBreakdown.acquiredSkills();
+        List<String> inProgressSkills = readinessBreakdown.inProgressSkills();
+        List<String> matchedSkills = java.util.stream.Stream.concat(acquiredSkills.stream(), inProgressSkills.stream())
+                .sorted()
+                .toList();
+        List<String> missingSkills = readinessBreakdown.missingSkills();
+        int skillMatchPercentage = readinessBreakdown.weightedReadinessPercent();
+        int projectedReadinessPercent = readinessBreakdown.projectedReadinessPercent();
+
+        Set<Long> plannedCourseIds = plans.stream()
+                .map(StudentCoursePlan::getCourse)
+                .filter(Objects::nonNull)
+                .map(Course::getId)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
-        List<String> matchedSkills = new ArrayList<>();
-        List<String> missingSkills = new ArrayList<>();
-        int skillMatchPercentage = 0;
-
-        if (targetCareer != null) {
-            List<Skill> requiredSkills = targetCareer.getRequiredSkills().stream()
-                    .sorted(Comparator.comparing(Skill::getName))
-                    .toList();
-            matchedSkills = requiredSkills.stream()
-                    .filter(s -> studentSkillIds.contains(s.getId()))
-                    .map(Skill::getName)
-                    .toList();
-            missingSkills = requiredSkills.stream()
-                    .filter(s -> !studentSkillIds.contains(s.getId()))
-                    .map(Skill::getName)
-                    .toList();
-            skillMatchPercentage = calculateSkillMatchPercent(requiredSkills, studentSkillIds);
-        }
+        List<CourseBadgeDTO> targetCareerRecommendedCourses = targetCareer == null
+                ? List.of()
+                : targetCareer.getRecommendedCourses().stream()
+                        .sorted(Comparator.comparing(Course::getCode))
+                        .map(c -> new CourseBadgeDTO(
+                                c.getId(),
+                                c.getCode(),
+                                c.getTitle(),
+                                c.getCredits(),
+                                c.getCategory(),
+                                plannedCourseIds.contains(c.getId())))
+                        .toList();
 
         boolean hasPhoneOrWhatsApp = contacts.stream()
                 .anyMatch(c -> c.getType() == ContactType.PHONE_SMS || c.getType() == ContactType.WHATSAPP);
@@ -476,7 +625,18 @@ public class DegreeAuditService {
         dto.setCurrentUser(toUserResponseDto(student));
         dto.setCumulativeGpa(cumulativeGpa);
         dto.setGradedCredits(gradedCredits);
-        dto.setAcademicStanding(standing);
+        dto.setAcademicStanding(classification);
+        dto.setDegreeClassification(classification);
+        if (student.getAcademicProgram() != null) {
+            dto.setAcademicProgramCode(student.getAcademicProgram().getCode());
+            dto.setAcademicProgramName(student.getAcademicProgram().getName());
+            if (student.getAcademicProgram().getLevel() != null) {
+                dto.setAcademicLevelLabel(student.getAcademicProgram().getLevel().getDisplayLabel());
+            }
+        }
+        if (student.getAcademicLevel() != null) {
+            dto.setAcademicLevelLabel(student.getAcademicLevel().getDisplayLabel());
+        }
         dto.setEarnedCredits(earnedCredits);
         dto.setInProgressCredits(inProgressCredits);
         dto.setPlannedCredits(plannedCredits);
@@ -490,14 +650,23 @@ public class DegreeAuditService {
                 ? targetCareer.getTitle()
                 : "Not Selected");
         dto.setSkillMatchPercentage(skillMatchPercentage);
+        dto.setProjectedReadinessPercent(projectedReadinessPercent);
+        dto.setAcquiredSkills(acquiredSkills);
+        dto.setInProgressSkills(inProgressSkills);
         dto.setMatchedSkills(matchedSkills);
         dto.setMissingSkills(missingSkills);
+        dto.setTargetCareerRecommendedCourses(targetCareerRecommendedCourses);
         dto.setPlanStatus(planStatus);
         dto.setPlanStatusLabel(planStatus.getDisplayLabel());
         dto.setAdvisorFeedback(student.getAdvisorFeedback() != null ? student.getAdvisorFeedback() : "");
+        dto.setAdvisorFeedbackAt(student.getAdvisorFeedbackAt());
         dto.setAssignedAdvisorName(student.getAssignedAdvisor() != null && student.getAssignedAdvisor().getFullName() != null
                 ? student.getAssignedAdvisor().getFullName()
                 : "Pending Assignment");
+
+        if (student.getAssignedAdvisor() != null) {
+            dto.setAssignedAdvisorCard(buildAdvisorCardDto(student.getAssignedAdvisor()));
+        }
         dto.setCompletedCourseCount(completedCount);
         dto.setInProgressCourseCount(inProgressCount);
         dto.setPlannedCourseCount(plannedCount);
@@ -508,20 +677,18 @@ public class DegreeAuditService {
         return dto;
     }
 
-    private boolean countsTowardSkills(StudentCoursePlan plan) {
-        if (plan.getStatus() == PlanCourseStatus.COMPLETED) {
-            return !"F".equalsIgnoreCase(plan.getGrade());
-        }
-        return plan.getStatus() == PlanCourseStatus.IN_PROGRESS;
-    }
-
-    private int calculateSkillMatchPercent(List<Skill> requiredSkills, Set<Long> acquiredSkillIds) {
-        if (requiredSkills == null || requiredSkills.isEmpty()) {
-            return 0;
-        }
-        long matched = requiredSkills.stream()
-                .filter(skill -> acquiredSkillIds.contains(skill.getId()))
-                .count();
-        return (int) Math.round((matched * 100.0) / requiredSkills.size());
+    private UserResponseDTO buildAdvisorCardDto(User advisor) {
+        UserResponseDTO card = toUserResponseDto(advisor);
+        advisorProfileRepository.findByUser(advisor).ifPresent(profile -> {
+            card.setAcademicRank(profile.getAcademicRank());
+            card.setInstitutionStatus(profile.getInstitutionStatus());
+            card.setHighestQualification(profile.getHighestQualification());
+            card.setYearsOfExperience(profile.getYearsOfExperience());
+            card.setSpecialization(profile.getSpecialization());
+            card.setBioSummary(profile.getBioSummary());
+            card.setCvFileUrl(profile.getCvFileUrl());
+            card.setApprovalStatus(profile.getApprovalStatus());
+        });
+        return card;
     }
 }

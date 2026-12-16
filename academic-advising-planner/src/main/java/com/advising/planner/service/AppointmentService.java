@@ -11,6 +11,7 @@ import com.advising.planner.model.AppointmentAuditLog;
 import com.advising.planner.model.AppointmentStatus;
 import com.advising.planner.model.Role;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.AdvisorProfileRepository;
 import com.advising.planner.repository.AdvisorSlotRepository;
 import com.advising.planner.repository.AppointmentAuditLogRepository;
 import com.advising.planner.repository.AppointmentRepository;
@@ -41,6 +42,7 @@ public class AppointmentService {
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
 
     private final UserRepository userRepository;
+    private final AdvisorProfileRepository advisorProfileRepository;
     private final AdvisorSlotRepository advisorSlotRepository;
     private final AppointmentRepository appointmentRepository;
     private final AppointmentAuditLogRepository auditLogRepository;
@@ -48,11 +50,13 @@ public class AppointmentService {
 
     public AppointmentService(
             UserRepository userRepository,
+            AdvisorProfileRepository advisorProfileRepository,
             AdvisorSlotRepository advisorSlotRepository,
             AppointmentRepository appointmentRepository,
             AppointmentAuditLogRepository auditLogRepository,
             ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
+        this.advisorProfileRepository = advisorProfileRepository;
         this.advisorSlotRepository = advisorSlotRepository;
         this.appointmentRepository = appointmentRepository;
         this.auditLogRepository = auditLogRepository;
@@ -73,6 +77,17 @@ public class AppointmentService {
         dto.setEmail(advisor.getEmail());
         dto.setRole(advisor.getRole());
         dto.setDepartment(advisor.getDepartment());
+        dto.setAvatarUrl(advisor.getAvatarUrl());
+        advisorProfileRepository.findByUser(advisor).ifPresent(profile -> {
+            dto.setAcademicRank(profile.getAcademicRank());
+            dto.setInstitutionStatus(profile.getInstitutionStatus());
+            dto.setHighestQualification(profile.getHighestQualification());
+            dto.setYearsOfExperience(profile.getYearsOfExperience());
+            dto.setSpecialization(profile.getSpecialization());
+            dto.setBioSummary(profile.getBioSummary());
+            dto.setCvFileUrl(profile.getCvFileUrl());
+            dto.setApprovalStatus(profile.getApprovalStatus());
+        });
         return dto;
     }
 
@@ -170,6 +185,10 @@ public class AppointmentService {
                 saved.getMeetingAgenda(),
                 slot.getStartTimeUtc(),
                 slot.getLocationOrLink(),
+                slot.getMeetingPlatform(),
+                slot.getMeetingLink(),
+                slot.getMeetingId(),
+                slot.getMeetingPasscode(),
                 currentStudent.getEmail(),
                 saved.getPrepNotes()
         ));
@@ -218,6 +237,10 @@ public class AppointmentService {
                 saved.getMeetingAgenda(),
                 slot.getStartTimeUtc(),
                 slot.getLocationOrLink(),
+                slot.getMeetingPlatform(),
+                slot.getMeetingLink(),
+                slot.getMeetingId(),
+                slot.getMeetingPasscode(),
                 student.getEmail(),
                 note
         ));
@@ -227,6 +250,18 @@ public class AppointmentService {
 
     @PreAuthorize("hasRole('ADVISOR')")
     public AdvisorSlotDTO createAdvisorSlot(ZonedDateTime startTimeUtc, ZonedDateTime endTimeUtc, String locationOrLink) {
+        return createAdvisorSlot(startTimeUtc, endTimeUtc, null, locationOrLink, null, null, null);
+    }
+
+    @PreAuthorize("hasRole('ADVISOR')")
+    public AdvisorSlotDTO createAdvisorSlot(
+            ZonedDateTime startTimeUtc,
+            ZonedDateTime endTimeUtc,
+            String meetingPlatform,
+            String locationOrLink,
+            String meetingLink,
+            String meetingId,
+            String meetingPasscode) {
         User advisor = resolveCurrentAdvisor();
         if (startTimeUtc == null || endTimeUtc == null) {
             throw new IllegalArgumentException("Start time and end time are required.");
@@ -234,7 +269,10 @@ public class AppointmentService {
         if (!endTimeUtc.isAfter(startTimeUtc)) {
             throw new IllegalArgumentException("Slot end time must be after start time.");
         }
-        if (locationOrLink == null || locationOrLink.isBlank()) {
+
+        boolean hasLocation = locationOrLink != null && !locationOrLink.isBlank();
+        boolean hasMeetingLink = meetingLink != null && !meetingLink.isBlank();
+        if (!hasLocation && !hasMeetingLink) {
             throw new IllegalArgumentException("Location or meeting link is required.");
         }
 
@@ -242,7 +280,11 @@ public class AppointmentService {
                 advisor,
                 startTimeUtc.withZoneSameInstant(ZoneOffset.UTC),
                 endTimeUtc.withZoneSameInstant(ZoneOffset.UTC),
-                locationOrLink.trim()
+                meetingPlatform,
+                locationOrLink,
+                meetingLink,
+                meetingId,
+                meetingPasscode
         );
         return toSlotDto(advisorSlotRepository.save(slot));
     }
@@ -338,13 +380,29 @@ public class AppointmentService {
         String dtStamp = ICS_UTC_FORMAT.format(ZonedDateTime.now(ZoneOffset.UTC));
 
         String summary = escapeIcs("EduPath Advising: " + appointment.getMeetingAgenda());
-        String description = escapeIcs("Student: " + appointment.getStudent().getFullName()
-                + " | Advisor: " + appointment.getAdvisor().getFullName()
-                + " | Status: " + appointment.getStatus().getDisplayLabel()
-                + (appointment.getPrepNotes() != null && !appointment.getPrepNotes().isBlank()
-                ? " | Notes: " + appointment.getPrepNotes()
-                : ""));
-        String location = escapeIcs(slot.getLocationOrLink());
+        StringBuilder descBuilder = new StringBuilder();
+        descBuilder.append("Student: ").append(appointment.getStudent().getFullName())
+                .append(" | Advisor: ").append(appointment.getAdvisor().getFullName())
+                .append(" | Status: ").append(appointment.getStatus().getDisplayLabel())
+                .append(" | Platform: ").append(slot.getMeetingPlatform());
+        if (slot.getMeetingLink() != null && !slot.getMeetingLink().isBlank()) {
+            descBuilder.append(" | Join Link: ").append(slot.getMeetingLink());
+        }
+        if (slot.getMeetingId() != null && !slot.getMeetingId().isBlank()) {
+            descBuilder.append(" | Meeting ID: ").append(slot.getMeetingId());
+        }
+        if (slot.getMeetingPasscode() != null && !slot.getMeetingPasscode().isBlank()) {
+            descBuilder.append(" | Passcode: ").append(slot.getMeetingPasscode());
+        }
+        if (appointment.getPrepNotes() != null && !appointment.getPrepNotes().isBlank()) {
+            descBuilder.append(" | Notes: ").append(appointment.getPrepNotes());
+        }
+        String description = escapeIcs(descBuilder.toString());
+        String rawLocation = (slot.getMeetingLink() != null && !slot.getMeetingLink().isBlank()
+                && !"In-Person".equalsIgnoreCase(slot.getMeetingPlatform()))
+                ? slot.getMeetingLink()
+                : slot.getLocationOrLink();
+        String location = escapeIcs(rawLocation);
 
         StringBuilder sb = new StringBuilder();
         sb.append("BEGIN:VCALENDAR\r\n");
@@ -410,6 +468,10 @@ public class AppointmentService {
                 saved.getMeetingAgenda(),
                 slot.getStartTimeUtc(),
                 slot.getLocationOrLink(),
+                slot.getMeetingPlatform(),
+                slot.getMeetingLink(),
+                slot.getMeetingId(),
+                slot.getMeetingPasscode(),
                 advisor.getEmail(),
                 auditNote
         ));
@@ -456,6 +518,10 @@ public class AppointmentService {
         dto.setStartTimeUtc(slot.getStartTimeUtc());
         dto.setEndTimeUtc(slot.getEndTimeUtc());
         dto.setLocationOrLink(slot.getLocationOrLink());
+        dto.setMeetingPlatform(slot.getMeetingPlatform());
+        dto.setMeetingLink(slot.getMeetingLink());
+        dto.setMeetingId(slot.getMeetingId());
+        dto.setMeetingPasscode(slot.getMeetingPasscode());
         dto.setStatus(appointment.getStatus());
         dto.setStatusLabel(appointment.getStatus().getDisplayLabel());
         dto.setMeetingAgenda(appointment.getMeetingAgenda());
@@ -481,6 +547,10 @@ public class AppointmentService {
         dto.setStartTimeUtc(slot.getStartTimeUtc());
         dto.setEndTimeUtc(slot.getEndTimeUtc());
         dto.setLocationOrLink(slot.getLocationOrLink());
+        dto.setMeetingPlatform(slot.getMeetingPlatform());
+        dto.setMeetingLink(slot.getMeetingLink());
+        dto.setMeetingId(slot.getMeetingId());
+        dto.setMeetingPasscode(slot.getMeetingPasscode());
         dto.setBooked(slot.isBooked());
         return dto;
     }

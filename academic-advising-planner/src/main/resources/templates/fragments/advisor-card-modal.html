@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="advisorCardModal(advisor)">
+<div th:if="${advisor != null}"
+     id="advisorQuickViewModal"
+     class="modal-overlay"
+     aria-hidden="true"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="advisorQuickViewTitle">
+    <div class="modal-dialog advisor-quick-dialog">
+        <div class="modal-header">
+            <div>
+                <h3 id="advisorQuickViewTitle" class="modal-title">Academic Advisor Profile</h3>
+                <div class="section-subtitle">Assigned Faculty &amp; Career Mentor</div>
+            </div>
+            <button type="button" class="modal-close" data-modal-close="advisorQuickViewModal" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="advisor-quick-grid">
+                <div class="advisor-quick-aside">
+                    <div class="avatar-circle avatar-xl">
+                        <img th:if="${!#strings.isEmpty(advisor.avatarUrl)}"
+                             th:src="${advisor.avatarUrl}"
+                             th:alt="${advisor.fullName}"
+                             class="avatar-img">
+                        <span th:if="${#strings.isEmpty(advisor.avatarUrl)}"
+                              th:text="${!#strings.isEmpty(advisor.fullName) ? #strings.substring(advisor.fullName, 0, 1).toUpperCase() : 'A'}">S</span>
+                    </div>
+                    <span class="badge badge-approved"
+                          th:text="${!#strings.isEmpty(advisor.academicRank) ? advisor.academicRank : 'Academic Advisor'}">Lecturer</span>
+                    <div class="section-subtitle"
+                         style="text-align: center;"
+                         th:text="${!#strings.isEmpty(advisor.department) ? advisor.department : 'Academic Advising'}">Computer Science</div>
+                    <div class="section-subtitle"
+                         style="text-align: center; font-size: 11.5px;"
+                         th:text="${advisor.email}">advisor@portal.edu</div>
+                </div>
+
+                <div class="advisor-quick-main">
+                    <h4 class="advisor-quick-name" th:text="${advisor.fullName}">Dr. Sarah Jenkins</h4>
+
+                    <div class="advisor-exp-pill">
+                        <span th:text="${!#strings.isEmpty(advisor.institutionStatus) ? advisor.institutionStatus : 'Faculty Advisor'}">Lecturer at Arusha Technical College (ATC)</span>
+                        <th:block th:if="${advisor.yearsOfExperience != null}">
+                            <span>&bull;</span>
+                            <span th:text="${advisor.yearsOfExperience + ' yrs experience'}">7 yrs experience</span>
+                        </th:block>
+                    </div>
+
+                    <div class="advisor-qual-row" th:if="${!#strings.isEmpty(advisor.highestQualification)}">
+                        <span class="career-meta-label">Highest Qualification</span>
+                        <div style="font-weight: 600; color: var(--color-text-main);" th:text="${advisor.highestQualification}">MSc in Computer Science</div>
+                    </div>
+
+                    <div class="advisor-qual-row" th:if="${!#strings.isEmpty(advisor.specialization)}">
+                        <span class="career-meta-label">Specializations</span>
+                        <div class="pill-group" style="margin-top: 4px;">
+                            <span class="pill pill-skill"
+                                  th:each="spec : ${#strings.arraySplit(advisor.specialization, ',')}"
+                                  th:text="${#strings.trim(spec)}">Software Engineering</span>
+                        </div>
+                    </div>
+
+                    <div class="advisor-qual-row" th:if="${!#strings.isEmpty(advisor.bioSummary)}">
+                        <span class="career-meta-label">Mentoring Bio</span>
+                        <p class="advisor-bio-text" th:text="${advisor.bioSummary}">
+                            Academic advisor specializing in enterprise software architecture.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer" style="justify-content: space-between;">
+            <div>
+                <a th:if="${!#strings.isEmpty(advisor.cvFileUrl)}"
+                   th:href="@{${advisor.cvFileUrl}}"
+                   target="_blank"
+                   rel="noopener"
+                   class="btn btn-secondary">View Verified CV (PDF)</a>
+                <span th:if="${#strings.isEmpty(advisor.cvFileUrl)}"
+                      class="section-subtitle">CV Verified on File</span>
+            </div>
+            <div class="toolbar-actions">
+                <button type="button" class="btn btn-secondary" data-modal-close="advisorQuickViewModal">Close</button>
+                <a th:href="@{/student/advising}" class="btn btn-primary">Book Advising Session</a>
+            </div>
+        </div>
+    </div>
+</div>
+</th:block>
+</body>
+</html>

@@ -1,5 +1,6 @@
 package com.advising.planner.service;
 
+import com.advising.planner.dto.CourseBadgeDTO;
 import com.advising.planner.dto.CourseRecommendationDTO;
 import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.Course;
@@ -104,10 +105,18 @@ public class CareerWeightedRecommendationService implements RecommendationStrate
                     .sorted()
                     .toList();
 
-            List<String> missingPrereqs = course.getPrerequisites().stream()
+            List<Course> missingPrereqCourses = course.getPrerequisites().stream()
                     .sorted(Comparator.comparing(Course::getCode))
                     .filter(prereq -> !isPrerequisiteSatisfiedForRecommendation(planByCourseId.get(prereq.getId())))
+                    .toList();
+
+            List<String> missingPrereqs = missingPrereqCourses.stream()
                     .map(prereq -> prereq.getCode() + " (" + prereq.getTitle() + ")")
+                    .toList();
+
+            List<CourseBadgeDTO> missingPrereqBadges = missingPrereqCourses.stream()
+                    .map(prereq -> new CourseBadgeDTO(prereq.getId(), prereq.getCode(), prereq.getTitle(),
+                            prereq.getCredits(), prereq.getCategory(), planByCourseId.containsKey(prereq.getId())))
                     .toList();
 
             boolean prereqsMet = missingPrereqs.isEmpty();
@@ -137,6 +146,7 @@ public class CareerWeightedRecommendationService implements RecommendationStrate
             dto.setMissingSkillsCovered(missingSkillsCovered);
             dto.setPrerequisitesMet(prereqsMet);
             dto.setMissingPrerequisites(missingPrereqs);
+            dto.setMissingPrerequisiteBadges(missingPrereqBadges);
             dto.setRecommendedByCareer(careerRecommended);
             dto.setSuggestedSemester(suggestedSemester);
             dto.setReason(buildPlainEnglishReason(missingSkillsCovered, prereqsMet, missingPrereqs, careerRecommended, targetCareer));

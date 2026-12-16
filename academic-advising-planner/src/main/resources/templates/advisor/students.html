@@ -58,8 +58,12 @@
                                 <div class="section-subtitle" th:text="${stu.currentYear != null ? 'Year ' + stu.currentYear : 'Year 1'}">Year 2</div>
                             </td>
                             <td>
-                                <div style="font-weight: 600;" th:text="${#numbers.formatDecimal(stu.cumulativeGpa, 1, 2) + ' GPA'}">3.75 GPA</div>
-                                <div class="section-subtitle" th:text="${stu.earnedCredits + ' / ' + stu.requiredCredits + ' cr'}">6 / 120 cr</div>
+                                <div style="font-weight: 600;" th:text="${#numbers.formatDecimal(stu.cumulativeGpa, 1, 2) + ' / 5.00'}">4.50 / 5.00</div>
+                                <div class="section-subtitle">
+                                    <span th:text="${stu.degreeClassification != null ? stu.degreeClassification : 'No Grades Yet'}">First Class</span>
+                                    &bull;
+                                    <span th:text="${stu.earnedCredits + ' / ' + stu.requiredCredits + ' cr'}">6 / 360 cr</span>
+                                </div>
                             </td>
                             <td th:text="${stu.targetCareerTitle}">Backend Software Engineer</td>
                             <td>
@@ -68,9 +72,17 @@
                                       th:text="${stu.planStatusLabel}">Draft</span>
                             </td>
                             <td>
-                                <button type="button"
-                                        class="btn btn-primary btn-sm"
-                                        th:attr="data-modal-open=${'reviewModal-' + stu.studentId}">Review Plan &amp; Contacts</button>
+                                <div class="table-actions" style="flex-wrap: wrap;">
+                                    <button type="button"
+                                            class="btn btn-primary btn-sm"
+                                            th:attr="data-modal-open=${'reviewModal-' + stu.studentId}">Review Plan &amp; Contacts</button>
+                                    <form th:if="${stu.unverifiedCompletedCount > 0}"
+                                          th:action="@{/advisor/students/{studentId}/verify-grades(studentId=${stu.studentId})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit" class="btn btn-secondary btn-sm">Verify Grades</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                         </tbody>
@@ -101,20 +113,87 @@
                     (<span th:text="${stu.registrationNumber}">CS-2026-001</span>)
                 </h3>
                 <div class="section-subtitle">
-                    <span th:text="${stu.program}">BSc Computer Science</span> &bull;
+                    <span th:text="${stu.program}">BSc in Computer Science</span> &bull;
                     Target Career: <strong th:text="${stu.targetCareerTitle}">Backend Software Engineer</strong>
                 </div>
             </div>
-            <button type="button"
-                    class="modal-close"
-                    th:attr="data-modal-close=${'reviewModal-' + stu.studentId}"
-                    aria-label="Close">&times;</button>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <form th:if="${stu.unverifiedCompletedCount > 0}"
+                      th:action="@{/advisor/students/{studentId}/verify-grades(studentId=${stu.studentId})}"
+                      method="post"
+                      class="inline-form">
+                    <button type="submit" class="btn btn-accent btn-sm">Verify Grades</button>
+                </form>
+                <button type="button"
+                        class="modal-close"
+                        th:attr="data-modal-close=${'reviewModal-' + stu.studentId}"
+                        aria-label="Close">&times;</button>
+            </div>
         </div>
 
         <form class="modal-form"
               th:action="@{/advisor/students/{studentId}/review(studentId=${stu.studentId})}"
               method="post">
             <div class="modal-body">
+                <!-- Target Career Alignment & Requirements -->
+                <div class="career-meta-block advisor-career-box" style="margin-bottom: 16px;" th:if="${!#strings.isEmpty(stu.careerTitle)}">
+                    <div class="career-card-header">
+                        <div>
+                            <span class="career-meta-label">Target Career Alignment &amp; Requirements</span>
+                            <h4 class="career-card-title" style="margin-top: 2px;" th:text="${stu.careerTitle}">Backend Software Engineer</h4>
+                            <div class="career-card-salary"
+                                 th:text="${!#strings.isEmpty(stu.careerSalaryRange) ? stu.careerSalaryRange : 'Competitive Market Range'}">$75,000 - $115,000 / yr</div>
+                        </div>
+                        <span class="badge"
+                              th:classappend="${stu.careerDemandLevel == 'High'} ? ' badge-approved' : ' badge-career'"
+                              th:text="${(stu.careerDemandLevel ?: 'Standard') + ' Demand'}">High Demand</span>
+                    </div>
+
+                    <p class="career-card-desc" style="margin-top: 8px;"
+                       th:if="${!#strings.isEmpty(stu.careerDescription)}"
+                       th:text="${stu.careerDescription}">Designs scalable APIs.</p>
+
+                    <div style="margin-top: 10px;">
+                        <div class="readiness-bar-header">
+                            <span>Weighted Career Readiness</span>
+                            <span th:text="${stu.weightedReadinessPercent + '% Current (' + stu.projectedReadinessPercent + '% Projected)'}">63% Current (75% Projected)</span>
+                        </div>
+                        <div class="progress-bar-track">
+                            <div class="progress-bar-fill" th:style="${'width: ' + stu.weightedReadinessPercent + '%;'}"></div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 10px;">
+                        <span class="career-meta-label">Skill Breakdown</span>
+                        <div class="pill-group" style="margin-top: 4px;">
+                            <span class="pill pill-skill-acquired"
+                                  th:each="sk : ${stu.acquiredSkills}"
+                                  th:text="${sk}"
+                                  title="Completed (100%)">Java</span>
+                            <span class="pill pill-skill-progress"
+                                  th:each="sk : ${stu.inProgressSkills}"
+                                  th:text="${sk + ' (50%)'}"
+                                  title="In Progress (50%)">Data Structures (50%)</span>
+                            <span class="pill pill-skill-missing"
+                                  th:each="sk : ${stu.missingSkills}"
+                                  th:text="${'Missing: ' + sk}"
+                                  title="Missing Skill">Missing: Spring Boot</span>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 10px;" th:if="${!#lists.isEmpty(stu.recommendedCareerCourses)}">
+                        <span class="career-meta-label">Recommended Career Courses Checklist</span>
+                        <div class="pill-group" style="margin-top: 4px;">
+                            <span class="pill course-code-tip"
+                                  th:each="rc : ${stu.recommendedCareerCourses}"
+                                  th:classappend="${rc.inStudentPlan} ? ' pill-skill-acquired' : ' pill-prereq'"
+                                  th:text="${rc.code + (rc.inStudentPlan ? ' (In Plan)' : ' (Not Planned)')}"
+                                  th:attr="data-course-name=${rc.title}"
+                                  th:title="${rc.code + ' — ' + rc.title}">CS301 (Not Planned)</span>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Masked Contact Channels (Privacy Enforced) -->
                 <div class="career-meta-block" style="margin-bottom: 16px;">
                     <span class="career-meta-label">Notification Channels (Phone/WhatsApp Masked for Privacy)</span>
@@ -149,14 +228,31 @@
                                 <div class="semester-course-item" th:each="pc : ${entry.value}">
                                     <div class="semester-course-info">
                                         <div class="semester-course-top">
-                                            <strong th:text="${pc.courseCode}">CS101</strong>
+                                            <strong class="course-code-tip"
+                                                    th:text="${pc.courseCode}"
+                                                    th:attr="data-course-name=${pc.courseTitle}"
+                                                    th:title="${pc.courseCode + ' — ' + pc.courseTitle}">CS101</strong>
                                             <span th:text="${pc.courseTitle}">Introduction to Programming</span>
                                             <span class="badge badge-role" th:text="${pc.credits + ' cr'}">3 cr</span>
                                         </div>
+                                        <div class="semester-course-meta" th:if="${pc.prerequisites != null and !#lists.isEmpty(pc.prerequisites)}">
+                                            <span>Prereqs:</span>
+                                            <span class="course-code-tip pill pill-prereq"
+                                                  th:each="pr : ${pc.prerequisites}"
+                                                  th:text="${pr.code}"
+                                                  th:attr="data-course-name=${pr.title}"
+                                                  th:title="${pr.code + ' — ' + pr.title}">CS101</span>
+                                        </div>
                                     </div>
-                                    <span class="badge"
-                                          th:classappend="${pc.status.name() == 'COMPLETED'} ? ' badge-approved' : (${pc.status.name() == 'IN_PROGRESS'} ? ' badge-role' : ' badge-pending')"
-                                          th:text="${pc.statusLabel + (pc.grade != null ? ' (' + pc.grade + ')' : '')}">Completed (A)</span>
+                                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                        <span class="badge"
+                                              th:classappend="${pc.status.name() == 'COMPLETED'} ? ' badge-approved' : (${pc.status.name() == 'IN_PROGRESS'} ? ' badge-role' : ' badge-pending')"
+                                              th:text="${pc.statusLabel + (pc.grade != null ? ' (' + pc.grade + ')' : '')}">Completed (A)</span>
+                                        <span class="badge badge-approved"
+                                              th:if="${pc.status.name() == 'COMPLETED' and pc.gradeVerified}">Verified</span>
+                                        <span class="badge badge-pending"
+                                              th:if="${pc.status.name() == 'COMPLETED' and !pc.gradeVerified}">Self-Reported</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -169,6 +265,26 @@
                 <!-- Advisor Feedback Input -->
                 <div class="form-group" style="margin-bottom: 0;">
                     <label th:for="${'feedback-' + stu.studentId}" class="form-label">Advisor Review Feedback</label>
+                    <div class="feedback-chips-row" style="margin-bottom: 8px;">
+                        <button type="button"
+                                class="feedback-chip js-feedback-chip"
+                                th:attr="data-target-textarea=${'feedback-' + stu.studentId}"
+                                data-snippet="Approved — strong alignment with your target career path.">
+                            + Strong Career Alignment
+                        </button>
+                        <button type="button"
+                                class="feedback-chip js-feedback-chip"
+                                th:attr="data-target-textarea=${'feedback-' + stu.studentId}"
+                                data-snippet="Please add the missing recommended career electives before final sign-off.">
+                            + Add Missing Electives
+                        </button>
+                        <button type="button"
+                                class="feedback-chip js-feedback-chip"
+                                th:attr="data-target-textarea=${'feedback-' + stu.studentId}"
+                                data-snippet="Schedule an advising session to verify prerequisite sequencing and GPA progress.">
+                            + Book Advising Check-in
+                        </button>
+                    </div>
                     <textarea th:id="${'feedback-' + stu.studentId}"
                               name="advisorFeedback"
                               class="form-control"

@@ -44,6 +44,8 @@ public class CourseDTO {
     // Read-only display fields populated by CourseService
     private List<String> prerequisiteCodes = new ArrayList<>();
 
+    private List<CourseBadgeDTO> prerequisites = new ArrayList<>();
+
     private List<String> skillNames = new ArrayList<>();
 
     public CourseDTO() {
@@ -127,6 +129,14 @@ public class CourseDTO {
 
     public void setPrerequisiteCodes(List<String> prerequisiteCodes) {
         this.prerequisiteCodes = prerequisiteCodes != null ? prerequisiteCodes : new ArrayList<>();
+    }
+
+    public List<CourseBadgeDTO> getPrerequisites() {
+        return prerequisites;
+    }
+
+    public void setPrerequisites(List<CourseBadgeDTO> prerequisites) {
+        this.prerequisites = prerequisites != null ? prerequisites : new ArrayList<>();
     }
 
     public List<String> getSkillNames() {

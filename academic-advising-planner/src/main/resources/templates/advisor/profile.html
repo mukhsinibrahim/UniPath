@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advisor Profile &amp; Credentials | EduPath</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Advisor Header Strip -->
+            <section class="welcome-strip">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <div class="avatar-circle avatar-xl">
+                        <img th:if="${advisorProfile != null and !#strings.isEmpty(advisorProfile.avatarUrl)}"
+                             th:src="${advisorProfile.avatarUrl}"
+                             th:alt="${advisorProfile.fullName}"
+                             class="avatar-img">
+                        <span th:if="${advisorProfile == null or #strings.isEmpty(advisorProfile.avatarUrl)}"
+                              th:text="${advisorProfile != null and !#strings.isEmpty(advisorProfile.fullName) ? #strings.substring(advisorProfile.fullName, 0, 1).toUpperCase() : 'A'}">S</span>
+                    </div>
+                    <div>
+                        <h2 class="welcome-title" th:text="${advisorProfile?.fullName ?: 'Advisor'}">Dr. Sarah Jenkins</h2>
+                        <div class="welcome-meta">
+                            <span th:text="${advisorProfile?.academicRank ?: 'Lecturer'}">Lecturer</span>
+                            <span class="meta-divider">&bull;</span>
+                            <span th:text="${advisorProfile?.department ?: 'Computer Science'}">Computer Science</span>
+                            <span class="meta-divider">&bull;</span>
+                            <span th:text="${advisorProfile?.email ?: ''}">advisor@portal.edu</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="toolbar-actions">
+                    <span class="badge badge-approved"
+                          th:text="${(advisorProfile?.assignedStudentCount ?: 0) + ' Advisee(s)'}">1 Advisee(s)</span>
+                    <a th:if="${advisorProfile != null and !#strings.isEmpty(advisorProfile.cvFileUrl)}"
+                       th:href="@{${advisorProfile.cvFileUrl}}"
+                       target="_blank"
+                       rel="noopener"
+                       class="btn btn-secondary btn-sm">View Verified CV (PDF)</a>
+                </div>
+            </section>
+
+            <!-- Avatar Upload Card -->
+            <section class="card" aria-label="Advisor Profile Picture">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Profile Picture</h3>
+                        <p class="section-subtitle">Upload a JPG, PNG, or WebP portrait (max 2 MB) shown to advisees</p>
+                    </div>
+                </div>
+                <div th:if="${avatarSuccessMessage}" class="alert alert-success" th:text="${avatarSuccessMessage}"></div>
+                <div th:if="${avatarErrorMessage}" class="alert alert-error" th:text="${avatarErrorMessage}"></div>
+                <form th:action="@{/advisor/profile/avatar}"
+                      method="post"
+                      enctype="multipart/form-data"
+                      class="avatar-upload-form">
+                    <input type="file"
+                           name="avatarFile"
+                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                           class="form-control"
+                           required>
+                    <button type="submit" class="btn btn-primary btn-sm">Upload Avatar</button>
+                </form>
+            </section>
+
+            <!-- Faculty Credentials & CV Update Card -->
+            <section class="card" aria-label="Faculty Credentials">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Faculty Credentials &amp; Verified CV</h3>
+                        <p class="section-subtitle">Keep your academic rank, specializations, mentoring bio, and PDF CV up to date</p>
+                    </div>
+                    <span class="badge badge-approved" th:text="${advisorProfile?.approvalStatus ?: 'APPROVED'}">APPROVED</span>
+                </div>
+
+                <form th:action="@{/advisor/profile/credentials}"
+                      method="post"
+                      enctype="multipart/form-data">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="advProfileName" class="form-label">Full Name</label>
+                            <input id="advProfileName"
+                                   type="text"
+                                   name="fullName"
+                                   class="form-control"
+                                   th:value="${advisorProfile?.fullName}"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advProfileDept" class="form-label">Department</label>
+                            <input id="advProfileDept"
+                                   type="text"
+                                   name="department"
+                                   class="form-control"
+                                   th:value="${advisorProfile?.department}">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advProfileRank" class="form-label">Academic Rank</label>
+                            <select id="advProfileRank" name="academicRank" class="form-control" required>
+                                <option th:each="rank : ${academicRanks}"
+                                        th:value="${rank}"
+                                        th:selected="${advisorProfile?.academicRank == rank}"
+                                        th:text="${rank}">Lecturer</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advProfileExp" class="form-label">Years of Experience</label>
+                            <input id="advProfileExp"
+                                   type="number"
+                                   min="0"
+                                   max="60"
+                                   name="yearsOfExperience"
+                                   class="form-control"
+                                   th:value="${advisorProfile?.yearsOfExperience ?: 1}"
+                                   required>
+                        </div>
+
+                        <div class="form-group form-group-full">
+                            <label for="advProfileInstitution" class="form-label">Institution Status</label>
+                            <input id="advProfileInstitution"
+                                   type="text"
+                                   name="institutionStatus"
+                                   class="form-control"
+                                   th:value="${advisorProfile?.institutionStatus}"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advProfileQual" class="form-label">Highest Qualification</label>
+                            <input id="advProfileQual"
+                                   type="text"
+                                   name="highestQualification"
+                                   class="form-control"
+                                   th:value="${advisorProfile?.highestQualification}"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advProfileSpec" class="form-label">Specializations (comma-separated)</label>
+                            <input id="advProfileSpec"
+                                   type="text"
+                                   name="specialization"
+                                   class="form-control"
+                                   th:value="${advisorProfile?.specialization}">
+                        </div>
+
+                        <div class="form-group form-group-full">
+                            <label for="advProfileBio" class="form-label">Mentoring Bio Summary</label>
+                            <textarea id="advProfileBio"
+                                      name="bioSummary"
+                                      class="form-control"
+                                      rows="3"
+                                      th:text="${advisorProfile?.bioSummary}"></textarea>
+                        </div>
+
+                        <div class="form-group form-group-full">
+                            <label for="advProfileCv" class="form-label">Update Verified CV (PDF only, max 5 MB — optional)</label>
+                            <input id="advProfileCv"
+                                   type="file"
+                                   name="cvFile"
+                                   accept=".pdf,application/pdf"
+                                   class="form-control">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="margin-top: 8px;">Save Credentials &amp; CV</button>
+                </form>
+            </section>
+
+            <!-- Multi-Channel Contact Preferences & Change Password -->
+            <section class="profile-grid">
+                <article id="contacts" class="card">
+                    <div class="section-header">
+                        <div>
+                            <h3 class="section-title">Multi-Channel Contact Preferences</h3>
+                            <p class="section-subtitle">Manage SMS, WhatsApp, and Email channels for advising notifications</p>
+                        </div>
+                        <span class="badge badge-role" th:text="${#lists.size(contacts) + ' Channels'}">0 Channels</span>
+                    </div>
+
+                    <div th:if="${contactSuccessMessage}" class="alert alert-success" th:text="${contactSuccessMessage}"></div>
+                    <div th:if="${contactErrorMessage}" class="alert alert-error" th:text="${contactErrorMessage}"></div>
+
+                    <form th:action="@{/advisor/profile/contacts}"
+                          th:object="${contactForm}"
+                          method="post"
+                          class="form-grid"
+                          style="margin-bottom: 18px;">
+                        <div class="form-group">
+                            <label for="advContactType" class="form-label">Channel Type</label>
+                            <select id="advContactType" th:field="*{type}" class="form-control" required>
+                                <option th:each="ct : ${contactTypes}"
+                                        th:value="${ct}"
+                                        th:text="${ct.displayLabel}">WhatsApp</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advContactValue" class="form-label">Phone (+255...) or Email</label>
+                            <input id="advContactValue"
+                                   type="text"
+                                   th:field="*{value}"
+                                   class="form-control"
+                                   placeholder="+255712345678 or alt@atc.ac.tz"
+                                   required>
+                        </div>
+
+                        <div class="form-group form-group-full">
+                            <label class="consent-check-row">
+                                <input type="checkbox" th:field="*{consentGiven}">
+                                <span>I consent to receive academic advising &amp; appointment alerts via this channel</span>
+                            </label>
+                        </div>
+
+                        <div class="form-group form-group-full">
+                            <button type="submit" class="btn btn-primary">Save Channel &amp; Send Verification OTP</button>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive" th:if="${!#lists.isEmpty(contacts)}">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>Channel</th>
+                                <th>Destination</th>
+                                <th>Status</th>
+                                <th>OTP Verification / Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="contact : ${contacts}">
+                                <td style="font-weight: 600;" th:text="${contact.typeLabel}">WhatsApp</td>
+                                <td th:text="${contact.value}">+255712345678</td>
+                                <td>
+                                    <div class="pill-group">
+                                        <span class="badge"
+                                              th:classappend="${contact.verified} ? ' badge-approved' : ' badge-pending'"
+                                              th:text="${contact.verified} ? 'Verified' : 'Pending OTP'">Verified</span>
+                                        <span class="badge"
+                                              th:classappend="${contact.active} ? ' badge-role' : ' badge-error'"
+                                              th:text="${contact.active} ? 'Active' : 'Paused'">Active</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="contact-actions-stack">
+                                        <form th:if="${!contact.verified}"
+                                              th:action="@{/advisor/profile/contacts/{id}/verify(id=${contact.id})}"
+                                              method="post"
+                                              class="otp-inline-form">
+                                            <input type="text"
+                                                   name="otpCode"
+                                                   maxlength="6"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="6-digit OTP"
+                                                   required>
+                                            <button type="submit" class="btn btn-accent btn-sm">Verify</button>
+                                        </form>
+                                        <div class="table-actions">
+                                            <form th:if="${!contact.verified}"
+                                                  th:action="@{/advisor/profile/contacts/{id}/resend-otp(id=${contact.id})}"
+                                                  method="post"
+                                                  class="inline-form">
+                                                <button type="submit" class="btn btn-secondary btn-sm">Resend OTP</button>
+                                            </form>
+                                            <form th:action="@{/advisor/profile/contacts/{id}/toggle(id=${contact.id})}"
+                                                  method="post"
+                                                  class="inline-form">
+                                                <button type="submit"
+                                                        class="btn btn-secondary btn-sm"
+                                                        th:text="${contact.active} ? 'Pause' : 'Activate'">Pause</button>
+                                            </form>
+                                            <form th:action="@{/advisor/profile/contacts/{id}/delete(id=${contact.id})}"
+                                                  method="post"
+                                                  class="inline-form">
+                                                <button type="submit" class="btn btn-danger-soft btn-sm">Delete</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+
+                <!-- Change Password Card -->
+                <article id="security" class="card">
+                    <div class="section-header">
+                        <div>
+                            <h3 class="section-title">Change Password</h3>
+                            <p class="section-subtitle">Update your EduPath advisor account password</p>
+                        </div>
+                        <span class="badge badge-role">BCrypt Protected</span>
+                    </div>
+
+                    <div th:if="${passwordSuccessMessage}" class="alert alert-success" th:text="${passwordSuccessMessage}"></div>
+                    <div th:if="${passwordErrorMessage}" class="alert alert-error" th:text="${passwordErrorMessage}"></div>
+
+                    <form th:action="@{/advisor/profile/password}" method="post">
+                        <div class="form-group">
+                            <label for="advCurrentPassword" class="form-label">Current Password</label>
+                            <div class="password-input-wrap">
+                                <input id="advCurrentPassword"
+                                       type="password"
+                                       name="currentPassword"
+                                       class="form-control"
+                                       required>
+                                <button type="button"
+                                        class="password-toggle-btn"
+                                        data-password-toggle="advCurrentPassword"
+                                        aria-label="Show current password">
+                                    <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advNewPassword" class="form-label">New Password</label>
+                            <div class="password-input-wrap">
+                                <input id="advNewPassword"
+                                       type="password"
+                                       name="newPassword"
+                                       minlength="6"
+                                       class="form-control"
+                                       placeholder="At least 6 characters"
+                                       required>
+                                <button type="button"
+                                        class="password-toggle-btn"
+                                        data-password-toggle="advNewPassword"
+                                        aria-label="Show new password">
+                                    <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="advConfirmPassword" class="form-label">Confirm New Password</label>
+                            <div class="password-input-wrap">
+                                <input id="advConfirmPassword"
+                                       type="password"
+                                       name="confirmPassword"
+                                       minlength="6"
+                                       class="form-control"
+                                       required>
+                                <button type="button"
+                                        class="password-toggle-btn"
+                                        data-password-toggle="advConfirmPassword"
+                                        aria-label="Show confirm password">
+                                    <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-full">Update Password</button>
+                    </form>
+                </article>
+            </section>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

@@ -29,12 +29,68 @@
             <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
             <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
 
+            <!-- Prominent Pending Approval Status Banner -->
+            <section th:if="${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'}"
+                     class="status-banner-pending"
+                     aria-label="Awaiting Advisor Approval Banner">
+                <div>
+                    <div class="feedback-banner-title">
+                        Awaiting Advisor Approval
+                        <span class="badge badge-pending" style="margin-left: 8px;">Pending Review</span>
+                    </div>
+                    <div class="feedback-banner-text">
+                        Awaiting Advisor Approval — Your updated degree roadmap / target career selection is pending advisor review.
+                    </div>
+                    <div class="section-subtitle" style="margin-top: 4px;"
+                         th:if="${dashboard?.assignedAdvisorCard != null}">
+                        Assigned Reviewer:
+                        <button type="button"
+                                class="btn-link-sm"
+                                data-modal-open="advisorQuickViewModal"
+                                th:text="${dashboard.assignedAdvisorName}">Dr. Sarah Jenkins</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Persistent Advisor Feedback Card (kept visible alongside Awaiting Advisor Approval) -->
+            <section th:if="${dashboard != null and !#strings.isEmpty(dashboard.advisorFeedback)}"
+                     class="feedback-banner"
+                     th:classappend="${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' is-revision'"
+                     aria-label="Advisor Feedback Banner">
+                <div>
+                    <div class="feedback-banner-title">
+                        Latest Advisor Feedback
+                        <span class="badge"
+                              style="margin-left: 8px;"
+                              th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                              th:text="${dashboard?.planStatusLabel ?: 'Draft'}">Needs Revision</span>
+                        <span class="badge badge-role" style="margin-left: 4px;">Advisor Review Feedback</span>
+                    </div>
+                    <div class="feedback-banner-text" th:text="${dashboard.advisorFeedback}">Advisor feedback text</div>
+                    <div class="section-subtitle" style="margin-top: 4px;">
+                        <span>From:
+                            <button th:if="${dashboard?.assignedAdvisorCard != null}"
+                                    type="button"
+                                    class="btn-link-sm"
+                                    data-modal-open="advisorQuickViewModal"
+                                    th:text="${dashboard.assignedAdvisorName}">Dr. Sarah Jenkins</button>
+                            <span th:unless="${dashboard?.assignedAdvisorCard != null}"
+                                  th:text="${dashboard.assignedAdvisorName ?: 'Academic Advisor'}">Academic Advisor</span>
+                        </span>
+                        <th:block th:if="${dashboard?.advisorFeedbackAt != null}">
+                            <span>&bull;</span>
+                            <span th:text="${#temporals.format(dashboard.advisorFeedbackAt, 'dd MMM yyyy HH:mm') + ' UTC'}">16 Dec 2026 10:00 UTC</span>
+                        </th:block>
+                    </div>
+                </div>
+            </section>
+
             <!-- Top Action Bar -->
             <section class="toolbar" aria-label="Degree Planner Controls">
                 <div class="planner-career-bar">
                     <span class="badge badge-career"
-                          th:text="${'Target Career: ' + (dashboard?.targetCareerTitle ?: 'Not Selected') + ' (' + (dashboard?.skillMatchPercentage ?: 0) + '% Match)'}">
-                        Target Career: Backend Software Engineer (75% Match)
+                          th:text="${'Target Career: ' + (dashboard?.targetCareerTitle ?: 'Not Selected') + ' (' + (dashboard?.skillMatchPercentage ?: 0) + '% Match / ' + (dashboard?.projectedReadinessPercent ?: 0) + '% Projected)'}">
+                        Target Career: Backend Software Engineer (63% Match)
                     </span>
                     <span class="badge"
                           th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
@@ -73,7 +129,7 @@
             <section class="planner-summary-strip card">
                 <div class="planner-metric">
                     <span class="kpi-label">Cumulative GPA</span>
-                    <strong th:text="${#numbers.formatDecimal(dashboard?.cumulativeGpa ?: 0.0, 1, 2) + ' / 4.00'}">3.75 / 4.00</strong>
+                    <strong th:text="${#numbers.formatDecimal(dashboard?.cumulativeGpa ?: 0.0, 1, 2) + ' / 5.00 (' + (dashboard?.degreeClassification ?: 'No Grades Yet') + ')'}">4.50 / 5.00 (First Class)</strong>
                 </div>
                 <div class="planner-metric">
                     <span class="kpi-label">Earned Credits</span>
@@ -100,47 +156,68 @@
                         <h3 class="section-title">Multi-Semester Degree Roadmap</h3>
                         <p class="section-subtitle">Courses are validated automatically against prerequisite chains across semesters</p>
                     </div>
-                    <button type="button"
-                            id="toggleUpperSemestersBtn"
-                            class="btn btn-secondary btn-sm"
-                            th:attr="aria-expanded=${hasUpperSemesters}">
-                        <span th:text="${hasUpperSemesters} ? 'Hide Semesters 7–8' : 'Show Semesters 7–8'">Show Semesters 7–8</span>
-                    </button>
+                    <div class="toolbar-actions">
+                        <form th:action="@{/student/planner/auto-populate}" method="post" class="inline-form">
+                            <button type="submit"
+                                    class="btn btn-sm"
+                                    th:classappend="${roadmapEmpty} ? ' btn-primary' : ' btn-secondary'">
+                                Load Program Roadmap
+                            </button>
+                        </form>
+                        <button type="button"
+                                id="toggleUpperSemestersBtn"
+                                class="btn btn-secondary btn-sm"
+                                th:attr="aria-expanded=${hasUpperSemesters}">
+                            <span th:text="${hasUpperSemesters} ? 'Hide Semesters 7–8' : 'Show Semesters 7–8'">Show Semesters 7–8</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="semester-grid">
                     <article class="card semester-card"
-                             th:each="sem : ${#numbers.sequence(1, 8)}"
+                             th:each="sem : ${semesterNumbers}"
+                             th:with="semCourses=${semesterMap.get(sem)}, semCreditTotal=${semesterCredits.get(sem)}"
                              th:classappend="${sem >= 7 and !hasUpperSemesters} ? ' is-hidden-semester'"
                              th:attr="data-semester=${sem}">
                         <div class="semester-header">
                             <div>
                                 <h4 class="semester-title" th:text="${'Semester ' + sem}">Semester 1</h4>
                                 <span class="section-subtitle"
-                                      th:text="${(semesterMap[sem] != null ? #lists.size(semesterMap[sem]) : 0) + ' course(s)'}">1 course(s)</span>
+                                      th:text="${(semCourses != null ? #lists.size(semCourses) : 0) + ' course(s)'}">1 course(s)</span>
                             </div>
-                            <span class="badge badge-role" th:text="${(semesterCredits[sem] != null ? semesterCredits[sem] : 0) + ' Credits'}">3 Credits</span>
+                            <span class="badge badge-role" th:text="${(semCreditTotal != null ? semCreditTotal : 0) + ' Credits'}">3 Credits</span>
                         </div>
 
-                        <div class="semester-course-list" th:if="${semesterMap[sem] != null and !#lists.isEmpty(semesterMap[sem])}">
-                            <div class="semester-course-item" th:each="item : ${semesterMap[sem]}">
+                        <div class="semester-course-list" th:if="${semCourses != null and !#lists.isEmpty(semCourses)}">
+                            <div class="semester-course-item" th:each="item : ${semCourses}">
                                 <div class="semester-course-info">
                                     <div class="semester-course-top">
-                                        <strong th:text="${item.courseCode}">CS101</strong>
+                                        <strong class="course-code-tip"
+                                                th:text="${item.courseCode}"
+                                                th:attr="data-course-name=${item.courseTitle}"
+                                                th:title="${item.courseCode + ' — ' + item.courseTitle}">CS101</strong>
                                         <span class="badge"
                                               th:classappend="${item?.status?.name() == 'COMPLETED'} ? ' badge-approved' : (${item?.status?.name() == 'IN_PROGRESS'} ? ' badge-role' : ' badge-pending')"
                                               th:text="${item?.statusLabel ?: 'Planned'}">Completed</span>
                                         <span class="badge badge-career"
                                               th:if="${!#strings.isEmpty(item.grade)}"
                                               th:text="${'Grade: ' + item.grade}">Grade: A</span>
+                                        <span class="badge badge-approved"
+                                              th:if="${item?.status?.name() == 'COMPLETED' and item.gradeVerified}">Verified</span>
+                                        <span class="badge badge-pending"
+                                              th:if="${item?.status?.name() == 'COMPLETED' and !item.gradeVerified}">Self-Reported</span>
                                     </div>
                                     <div class="semester-course-title" th:text="${item.courseTitle}">Introduction to Programming</div>
                                     <div class="semester-course-meta">
                                         <span th:text="${(item.credits != null ? item.credits : 0) + ' cr'}">3 cr</span>
                                         <span>&bull;</span>
                                         <span th:text="${item.category ?: 'Core'}">Core</span>
-                                        <span th:if="${item.prerequisiteCodes != null and !#lists.isEmpty(item.prerequisiteCodes)}">&bull; Prereqs:
-                                            <span th:text="${#strings.listJoin(item.prerequisiteCodes, ', ')}">CS101</span>
+                                        <span th:if="${item.prerequisites != null and !#lists.isEmpty(item.prerequisites)}">&bull; Prereqs:
+                                            <span class="course-code-tip pill pill-prereq"
+                                                  th:each="pr : ${item.prerequisites}"
+                                                  th:text="${pr.code}"
+                                                  th:attr="data-course-name=${pr.title}"
+                                                  th:title="${pr.code + ' — ' + pr.title}">CS101</span>
                                         </span>
                                     </div>
                                 </div>
@@ -154,7 +231,7 @@
                             </div>
                         </div>
 
-                        <div class="semester-empty" th:if="${semesterMap[sem] == null or #lists.isEmpty(semesterMap[sem])}">
+                        <div class="semester-empty" th:if="${semCourses == null or #lists.isEmpty(semCourses)}">
                             No courses scheduled for Semester <span th:text="${sem}">1</span> yet.
                         </div>
                     </article>
@@ -166,12 +243,26 @@
                 <div class="section-header">
                     <div>
                         <h3 class="section-title">Course Catalog &amp; Add to Semester</h3>
-                        <p class="section-subtitle">Filter available courses, inspect prerequisites &amp; skills, and assign to a semester</p>
+                        <p class="section-subtitle">
+                            <span th:if="${programScoped}" th:text="${'Scoped to your program: ' + dashboard.academicProgramName}">Scoped to your program</span>
+                            <span th:unless="${programScoped}">Showing all university courses across programs</span>
+                        </p>
                     </div>
-                    <span class="badge badge-role" th:text="${#lists.size(catalogCourses) + ' Courses'}">6 Courses</span>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div class="scope-toggle" role="group" aria-label="Course Catalog Scope">
+                            <a th:href="@{/student/planner(q=${searchQuery}, category=${selectedCategory}, scope='program')}"
+                               class="scope-toggle-link"
+                               th:classappend="${currentScope == 'program'} ? ' active'">My Program Courses</a>
+                            <a th:href="@{/student/planner(q=${searchQuery}, category=${selectedCategory}, scope='all')}"
+                               class="scope-toggle-link"
+                               th:classappend="${currentScope == 'all'} ? ' active'">All University Courses</a>
+                        </div>
+                        <span class="badge badge-role" th:text="${#lists.size(catalogCourses) + ' Courses'}">6 Courses</span>
+                    </div>
                 </div>
 
                 <form th:action="@{/student/planner}" method="get" class="toolbar-search" style="max-width: 100%; margin-bottom: 16px;">
+                    <input type="hidden" name="scope" th:value="${currentScope}">
                     <input type="search"
                            name="q"
                            class="form-control"
@@ -185,7 +276,7 @@
                     </select>
                     <button type="submit" class="btn btn-secondary">Filter</button>
                     <a th:if="${!#strings.isEmpty(searchQuery) or (selectedCategory != null and selectedCategory != 'ALL')}"
-                       th:href="@{/student/planner}"
+                       th:href="@{/student/planner(scope=${currentScope})}"
                        class="btn btn-secondary">Reset</a>
                 </form>
 
@@ -203,20 +294,35 @@
                         <tbody>
                         <tr th:each="course : ${catalogCourses}">
                             <td>
-                                <div style="font-weight: 700;" th:text="${course.code + ' — ' + course.title}">CS301 — Backend Web Development</div>
+                                <div style="font-weight: 700;">
+                                    <span class="course-code-tip"
+                                          th:text="${course.code}"
+                                          th:attr="data-course-name=${course.title}"
+                                          th:title="${course.code + ' — ' + course.title}">CS301</span>
+                                    <span th:text="${' — ' + course.title}"> — Backend Web Development</span>
+                                </div>
                                 <div class="section-subtitle" th:if="${course.description != null}" th:text="${course.description}">Description</div>
                             </td>
                             <td style="white-space: nowrap;">
                                 <div style="font-weight: 600;" th:text="${course.credits + ' Credits'}">4 Credits</div>
-                                <span class="badge"
-                                      th:classappend="${course.category == 'Core'} ? ' badge-role' : ' badge-career'"
-                                      th:text="${course.category}">Elective</span>
+                                <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;">
+                                    <span class="badge"
+                                          th:classappend="${course.category == 'Core'} ? ' badge-role' : ' badge-career'"
+                                          th:text="${course.category}">Elective</span>
+                                    <span class="badge badge-info"
+                                          th:if="${!#strings.isEmpty(course.semesterOffered)}"
+                                          th:text="${'Offered: ' + course.semesterOffered}">Offered: Semester 1</span>
+                                </div>
                             </td>
                             <td>
-                                <div class="pill-group" th:if="${!#lists.isEmpty(course.prerequisiteCodes)}">
-                                    <span class="pill pill-prereq" th:each="p : ${course.prerequisiteCodes}" th:text="${p}">CS201</span>
+                                <div class="pill-group" th:if="${!#lists.isEmpty(course.prerequisites)}">
+                                    <span class="pill pill-prereq course-code-tip"
+                                          th:each="pr : ${course.prerequisites}"
+                                          th:text="${pr.code}"
+                                          th:attr="data-course-name=${pr.title}"
+                                          th:title="${pr.code + ' — ' + pr.title}">CS201</span>
                                 </div>
-                                <span class="section-subtitle" th:if="${#lists.isEmpty(course.prerequisiteCodes)}">None</span>
+                                <span class="section-subtitle" th:if="${#lists.isEmpty(course.prerequisites)}">None</span>
                             </td>
                             <td>
                                 <div class="pill-group" th:if="${!#lists.isEmpty(course.skillNames)}">
@@ -226,34 +332,34 @@
                             </td>
                             <td>
                                 <span class="badge badge-approved"
-                                      th:if="${#sets.contains(plannedCourseIds, course.id)}">Already in Plan</span>
+                                      th:if="${plannedCourseIds != null and plannedCourseIds.contains(course.id)}">Already in Plan</span>
 
-                                <form th:unless="${#sets.contains(plannedCourseIds, course.id)}"
-                                      th:action="@{/student/planner/courses}"
+                                <form th:if="${plannedCourseIds == null or !plannedCourseIds.contains(course.id)}"
+                                      th:action="@{/student/planner/add}"
                                       method="post"
                                       class="planner-add-form">
                                     <input type="hidden" name="courseId" th:value="${course.id}">
                                     <select name="semesterNumber" class="form-control form-control-sm" aria-label="Semester">
-                                        <option th:each="sem : ${#numbers.sequence(1, 8)}"
+                                        <option th:each="sem : ${semesterNumbers}"
                                                 th:value="${sem}"
-                                                th:selected="${sem == 4}"
-                                                th:text="${'Sem ' + sem}">Sem 4</option>
+                                                th:selected="${roadmapEmpty ? (sem == 1) : (sem == 4)}"
+                                                th:text="${'Semester ' + sem}">Semester 4</option>
                                     </select>
                                     <select name="status" class="form-control form-control-sm js-status-select" aria-label="Status">
-                                        <option value="PLANNED">Planned</option>
-                                        <option value="IN_PROGRESS">In Progress</option>
-                                        <option value="COMPLETED">Completed</option>
+                                        <option value="PLANNED">PLANNED</option>
+                                        <option value="IN_PROGRESS">IN_PROGRESS</option>
+                                        <option value="COMPLETED">COMPLETED</option>
                                     </select>
                                     <select name="grade" class="form-control form-control-sm js-grade-select" aria-label="Grade" style="display: none;">
-                                        <option value="A">A</option>
-                                        <option value="B+" selected>B+</option>
-                                        <option value="B">B</option>
-                                        <option value="C+">C+</option>
-                                        <option value="C">C</option>
-                                        <option value="D">D</option>
-                                        <option value="F">F</option>
+                                        <option value="">Grade (Optional)</option>
+                                        <option value="A">A (5.0)</option>
+                                        <option value="B+" selected>B+ (4.0)</option>
+                                        <option value="B">B (3.0)</option>
+                                        <option value="C">C (2.0)</option>
+                                        <option value="D">D (1.0)</option>
+                                        <option value="F">F (0.0)</option>
                                     </select>
-                                    <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+                                    <button type="submit" class="btn btn-primary btn-sm">Add</button>
                                 </form>
                             </td>
                         </tr>
@@ -265,9 +371,45 @@
                     No catalog courses match your filter.
                 </div>
             </section>
+
+            <!-- Chronological Plan Review History Timeline -->
+            <section class="card" aria-label="Plan Review History">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Plan Review History</h3>
+                        <p class="section-subtitle">Chronological record of submissions, target career updates, and advisor decisions</p>
+                    </div>
+                    <span class="badge badge-role"
+                          th:text="${(reviewHistory != null ? #lists.size(reviewHistory) : 0) + ' Event(s)'}">0 Event(s)</span>
+                </div>
+
+                <div class="audit-timeline" th:if="${reviewHistory != null and !#lists.isEmpty(reviewHistory)}">
+                    <div class="audit-item" th:each="entry : ${reviewHistory}">
+                        <div class="audit-item-top">
+                            <span>
+                                <strong th:text="${entry.actorName}">Alex Rivera</strong>
+                                <span class="badge badge-role" style="margin-left: 6px;" th:text="${entry.actorRole}">STUDENT</span>
+                                <span class="badge"
+                                      style="margin-left: 4px;"
+                                      th:classappend="${entry.status.name() == 'APPROVED'} ? ' badge-approved' : (${entry.status.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                                      th:text="${entry.statusLabel}">Pending Approval</span>
+                            </span>
+                            <span class="section-subtitle"
+                                  th:text="${entry.createdAt != null ? #temporals.format(entry.createdAt, 'dd MMM yyyy HH:mm') + ' UTC' : ''}">16 Dec 2026 10:00 UTC</span>
+                        </div>
+                        <div class="audit-item-meta" th:if="${!#strings.isEmpty(entry.comment)}" th:text="${entry.comment}">Comment</div>
+                    </div>
+                </div>
+
+                <div class="empty-state" th:if="${reviewHistory == null or #lists.isEmpty(reviewHistory)}" style="padding: 18px;">
+                    No submission or review events recorded yet. Submit your roadmap above to start the review trail.
+                </div>
+            </section>
         </main>
     </div>
 </div>
+
+<div th:replace="~{fragments/advisor-card-modal :: advisorCardModal(${dashboard?.assignedAdvisorCard})}"></div>
 
 <!-- Read-Only "What-If" Scenario Simulator Modal -->
 <div id="whatIfModal"
@@ -302,14 +444,14 @@
                     <div class="checkbox-grid" id="whatIfCourseList">
                         <label class="checkbox-item"
                                th:each="course : ${allCourses}"
-                               th:if="${!#sets.contains(plannedCourseIds, course.id)}">
+                               th:if="${plannedCourseIds == null or !plannedCourseIds.contains(course.id)}">
                             <input type="checkbox"
                                    class="whatif-course-checkbox"
                                    th:value="${course.id}">
                             <span th:text="${course.code + ' — ' + course.title + ' (' + (course.credits != null ? course.credits : 0) + ' cr)'}">CS301 — Backend Web Development (4 cr)</span>
                         </label>
                     </div>
-                    <span class="section-subtitle" th:if="${!#lists.isEmpty(allCourses) and #sets.size(plannedCourseIds) >= #lists.size(allCourses)}">
+                    <span class="section-subtitle" th:if="${!#lists.isEmpty(allCourses) and plannedCourseIds != null and plannedCourseIds.size() >= #lists.size(allCourses)}">
                         All catalog courses are already in your degree plan.
                     </span>
                 </div>

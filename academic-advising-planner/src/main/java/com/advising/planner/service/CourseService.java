@@ -1,9 +1,11 @@
 package com.advising.planner.service;
 
 import com.advising.planner.dto.CourseDTO;
+import com.advising.planner.model.AcademicProgram;
 import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.Course;
 import com.advising.planner.model.Skill;
+import com.advising.planner.repository.AcademicProgramRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.SkillRepository;
@@ -32,16 +34,19 @@ public class CourseService {
     private final SkillRepository skillRepository;
     private final CareerPathRepository careerPathRepository;
     private final StudentCoursePlanRepository studentCoursePlanRepository;
+    private final AcademicProgramRepository academicProgramRepository;
 
     public CourseService(
             CourseRepository courseRepository,
             SkillRepository skillRepository,
             CareerPathRepository careerPathRepository,
-            StudentCoursePlanRepository studentCoursePlanRepository) {
+            StudentCoursePlanRepository studentCoursePlanRepository,
+            AcademicProgramRepository academicProgramRepository) {
         this.courseRepository = courseRepository;
         this.skillRepository = skillRepository;
         this.careerPathRepository = careerPathRepository;
         this.studentCoursePlanRepository = studentCoursePlanRepository;
+        this.academicProgramRepository = academicProgramRepository;
     }
 
     @Transactional(readOnly = true)
@@ -127,6 +132,12 @@ public class CourseService {
         for (CareerPath careerPath : linkedCareers) {
             careerPath.getRecommendedCourses().remove(course);
             careerPathRepository.save(careerPath);
+        }
+
+        List<AcademicProgram> linkedPrograms = academicProgramRepository.findByCourses_Id(id);
+        for (AcademicProgram program : linkedPrograms) {
+            program.getCourses().remove(course);
+            academicProgramRepository.save(program);
         }
 
         course.getPrerequisites().clear();

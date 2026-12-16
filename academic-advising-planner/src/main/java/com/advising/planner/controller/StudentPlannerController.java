@@ -21,11 +21,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Controller for the Student Interactive Degree & Course Planner and Read-Only "What-If" Scenario Simulator.
@@ -48,65 +48,74 @@ public class StudentPlannerController {
     public String planner(
             @RequestParam(value = "q", required = false) String query,
             @RequestParam(value = "category", required = false, defaultValue = "ALL") String category,
+            @RequestParam(value = "scope", required = false, defaultValue = "program") String scope,
             Model model) {
 
+        boolean showAll = "all".equalsIgnoreCase(scope);
         StudentDashboardDTO dashboard = degreeAuditService.getStudentDashboard();
         List<PlanCourseDTO> plannedCourses = studentPlannerService.getPlanCourses();
         if (plannedCourses == null) {
             plannedCourses = List.of();
         }
-        List<CourseDTO> catalogCourses = studentPlannerService.getCourseCatalog(query, category);
+        List<CourseDTO> catalogCourses = studentPlannerService.getCourseCatalog(query, category, showAll);
         if (catalogCourses == null) {
             catalogCourses = List.of();
         }
-        List<CourseDTO> allCourses = studentPlannerService.getCourseCatalog(null, "ALL");
+        List<CourseDTO> allCourses = studentPlannerService.getCourseCatalog(null, "ALL", true);
         if (allCourses == null) {
             allCourses = List.of();
         }
-        List<CareerPathDTO> careers = studentPlannerService.getAllCareers();
+        List<CareerPathDTO> careers = studentPlannerService.getCareersForCurrentStudent(showAll);
         if (careers == null) {
             careers = List.of();
         }
 
+        List<Integer> semesterNumbers = new ArrayList<>(List.of(1, 2, 3, 4, 5, 6, 7, 8));
         Map<Integer, List<PlanCourseDTO>> semesterMap = new LinkedHashMap<>();
         Map<Integer, Integer> semesterCredits = new LinkedHashMap<>();
         for (int sem = 1; sem <= 8; sem++) {
-            final int currentSem = sem;
-            List<PlanCourseDTO> semCourses = plannedCourses.stream()
-                    .filter(c -> c.getSemesterNumber() != null && c.getSemesterNumber() == currentSem)
-                    .toList();
-            semesterMap.put(sem, semCourses);
-            semesterCredits.put(sem, semCourses.stream()
-                    .mapToInt(c -> c.getCredits() != null ? c.getCredits() : 0)
-                    .sum());
+            Integer key = Integer.valueOf(sem);
+            semesterMap.put(key, new ArrayList<>());
+            semesterCredits.put(key, 0);
+        }
+        for (PlanCourseDTO course : plannedCourses) {
+            Integer sem = course.getSemesterNumber();
+            if (sem != null && semesterMap.containsKey(sem)) {
+                semesterMap.get(sem).add(course);
+                int credits = course.getCredits() != null ? course.getCredits() : 0;
+                semesterCredits.put(sem, semesterCredits.get(sem) + credits);
+            }
         }
 
-        Set<Long> plannedCourseIds = plannedCourses.stream()
-                .map(PlanCourseDTO::getCourseId)
-                .filter(java.util.Objects::nonNull)
-                .collect(Collectors.toSet());
+        Set<Long> plannedCourseIds = studentPlannerService.getPlannedCourseIds();
 
         boolean hasUpperSemesters = plannedCourses.stream()
                 .anyMatch(c -> c.getSemesterNumber() != null && c.getSemesterNumber() >= 7);
 
         model.addAttribute("currentUser", dashboard.getCurrentUser());
         model.addAttribute("dashboard", dashboard);
+        model.addAttribute("semesterNumbers", semesterNumbers);
         model.addAttribute("semesterMap", semesterMap);
         model.addAttribute("semesterCredits", semesterCredits);
         model.addAttribute("plannedCourseIds", plannedCourseIds);
+        model.addAttribute("roadmapEmpty", plannedCourses.isEmpty());
         model.addAttribute("hasUpperSemesters", hasUpperSemesters);
         model.addAttribute("catalogCourses", catalogCourses);
         model.addAttribute("allCourses", allCourses);
         model.addAttribute("careers", careers);
         model.addAttribute("searchQuery", query != null ? query : "");
         model.addAttribute("selectedCategory", category != null && !category.isBlank() ? category : "ALL");
+        model.addAttribute("showAll", showAll);
+        model.addAttribute("currentScope", showAll ? "all" : "program");
+        model.addAttribute("programScoped", !showAll && dashboard.getAcademicProgramName() != null);
         model.addAttribute("planStatuses", PlanCourseStatus.values());
+        model.addAttribute("reviewHistory", studentPlannerService.getPlanReviewHistory());
         model.addAttribute("pageTitle", "Degree & Course Planner");
         model.addAttribute("activePage", "planner");
         return "student/planner";
     }
 
-    @PostMapping("/student/planner/courses")
+    @PostMapping({"/student/planner/add", "/student/planner/courses"})
     public String addCourseToPlan(
             @RequestParam("courseId") Long courseId,
             @RequestParam("semesterNumber") Integer semesterNumber,
@@ -122,6 +131,18 @@ public class StudentPlannerController {
         } catch (IllegalStateException ex) {
             redirectAttributes.addFlashAttribute("prereqErrorMessage", ex.getMessage());
         } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/student/planner";
+    }
+
+    @PostMapping("/student/planner/auto-populate")
+    public String autoPopulateRoadmap(RedirectAttributes redirectAttributes) {
+        try {
+            int count = studentPlannerService.autoPopulateProgramRoadmap();
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Loaded " + count + " recommended starter course(s) from your academic program into your degree roadmap.");
+        } catch (IllegalStateException | IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
         return "redirect:/student/planner";

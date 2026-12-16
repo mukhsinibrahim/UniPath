@@ -31,7 +31,7 @@
                     <span class="badge badge-role" th:text="${#lists.size(slots) + ' Published Slots'}">5 Published Slots</span>
                 </div>
 
-                <form th:action="@{/advisor/slots}" method="post" class="filter-bar-form">
+                <form th:action="@{/advisor/slots}" method="post" class="form-grid">
                     <div class="form-group" style="margin-bottom: 0;">
                         <label for="slotDate" class="form-label">Date (UTC)</label>
                         <input id="slotDate"
@@ -63,16 +63,54 @@
                     </div>
 
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label for="locationOrLink" class="form-label">Location / Meeting Link</label>
+                        <label for="meetingPlatform" class="form-label">Meeting Platform</label>
+                        <select id="meetingPlatform" name="meetingPlatform" class="form-control">
+                            <option value="In-Person">In-Person</option>
+                            <option value="Google Meet">Google Meet</option>
+                            <option value="Zoom">Zoom</option>
+                            <option value="Microsoft Teams">Microsoft Teams</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="locationOrLink" class="form-label">Room / Location Label</label>
                         <input id="locationOrLink"
                                type="text"
                                name="locationOrLink"
                                class="form-control"
-                               placeholder="Room B-204 or https://meet.google.com/..."
-                               required>
+                               placeholder="Room B-204 or Virtual Session">
                     </div>
 
-                    <button type="submit" class="btn btn-primary">+ Publish Slot</button>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="meetingLink" class="form-label">Join URL (Optional for In-Person)</label>
+                        <input id="meetingLink"
+                               type="url"
+                               name="meetingLink"
+                               class="form-control"
+                               placeholder="https://meet.google.com/... or https://zoom.us/j/...">
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="meetingId" class="form-label">Meeting ID (Optional)</label>
+                        <input id="meetingId"
+                               type="text"
+                               name="meetingId"
+                               class="form-control"
+                               placeholder="e.g. 945 8210 4410">
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="meetingPasscode" class="form-label">Meeting Passcode (Optional)</label>
+                        <input id="meetingPasscode"
+                               type="text"
+                               name="meetingPasscode"
+                               class="form-control"
+                               placeholder="e.g. ATC2026">
+                    </div>
+
+                    <div class="form-group form-group-full" style="margin-bottom: 0;">
+                        <button type="submit" class="btn btn-primary">+ Publish Slot</button>
+                    </div>
                 </form>
 
                 <div class="pill-group" style="margin-top: 14px;" th:if="${!#lists.isEmpty(slots)}">
@@ -126,7 +164,25 @@
                                 <div class="section-subtitle" th:if="${appt.prepNotes != null and !#strings.isEmpty(appt.prepNotes)}"
                                      th:text="${'Student Prep: ' + appt.prepNotes}">Prep notes</div>
                             </td>
-                            <td th:text="${appt.locationOrLink}">Room B-204</td>
+                            <td>
+                                <div class="meeting-creds-box">
+                                    <div><span class="badge badge-channel" th:text="${appt.meetingPlatform ?: 'In-Person'}">In-Person</span></div>
+                                    <a th:if="${appt.meetingLink != null and !#strings.isEmpty(appt.meetingLink)}"
+                                       th:href="${appt.meetingLink}"
+                                       target="_blank"
+                                       rel="noopener"
+                                       class="meeting-creds-link"
+                                       th:text="${appt.meetingLink}">Join Meeting</a>
+                                    <span th:if="${appt.meetingLink == null or #strings.isEmpty(appt.meetingLink)}"
+                                          th:text="${appt.locationOrLink}">Room B-204</span>
+                                    <div th:if="${appt.meetingId != null and !#strings.isEmpty(appt.meetingId)}">
+                                        ID: <strong th:text="${appt.meetingId}">123</strong>
+                                    </div>
+                                    <div th:if="${appt.meetingPasscode != null and !#strings.isEmpty(appt.meetingPasscode)}">
+                                        Passcode: <strong th:text="${appt.meetingPasscode}">PASS</strong>
+                                    </div>
+                                </div>
+                            </td>
                             <td>
                                 <span class="badge"
                                       th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-approved' : (${appt.status.name() == 'COMPLETED'} ? ' badge-info' : (${appt.status.name() == 'CANCELLED'} ? ' badge-error' : ' badge-pending'))"

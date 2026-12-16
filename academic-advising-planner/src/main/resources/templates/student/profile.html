@@ -20,22 +20,55 @@
         <main class="page-content">
             <!-- Student Profile Header Strip -->
             <section class="welcome-strip">
-                <div>
-                    <h2 class="welcome-title" th:text="${currentUser?.fullName ?: 'Student'}">Alex Rivera</h2>
-                    <div class="welcome-meta">
-                        <span>Reg No: <strong th:text="${currentUser?.registrationNumber != null ? currentUser.registrationNumber : 'Pending'}">CS-2026-001</strong></span>
-                        <span class="meta-divider">&bull;</span>
-                        <span th:text="${currentUser?.program != null ? currentUser.program : 'BSc Computer Science'}">BSc Computer Science</span>
-                        <span class="meta-divider">&bull;</span>
-                        <span th:text="${'Advisor: ' + (dashboard?.assignedAdvisorName ?: 'Pending Assignment')}">Advisor: Dr. Sarah Jenkins</span>
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <div class="avatar-circle avatar-xl">
+                        <img th:if="${currentUser != null and !#strings.isEmpty(currentUser.avatarUrl)}"
+                             th:src="${currentUser.avatarUrl}"
+                             th:alt="${currentUser.fullName}"
+                             class="avatar-img">
+                        <span th:if="${currentUser == null or #strings.isEmpty(currentUser.avatarUrl)}"
+                              th:text="${currentUser != null and !#strings.isEmpty(currentUser.fullName) ? #strings.substring(currentUser.fullName, 0, 1).toUpperCase() : 'S'}">A</span>
+                    </div>
+                    <div>
+                        <h2 class="welcome-title" th:text="${currentUser?.fullName ?: 'Student'}">Alex Rivera</h2>
+                        <div class="welcome-meta">
+                            <span>Reg No: <strong th:text="${currentUser?.registrationNumber != null ? currentUser.registrationNumber : 'Pending'}">CS-2026-001</strong></span>
+                            <span class="meta-divider">&bull;</span>
+                            <span th:text="${currentUser?.program != null ? currentUser.program : 'BSc Computer Science'}">BSc Computer Science</span>
+                            <span class="meta-divider">&bull;</span>
+                            <span th:text="${'Advisor: ' + (dashboard?.assignedAdvisorName ?: 'Pending Assignment')}">Advisor: Dr. Sarah Jenkins</span>
+                        </div>
                     </div>
                 </div>
                 <div class="toolbar-actions">
                     <span class="badge badge-approved"
-                          th:text="${'GPA: ' + #numbers.formatDecimal(dashboard.cumulativeGpa, 1, 2) + ' / 4.00'}">GPA: 3.75 / 4.00</span>
+                          th:text="${'GPA: ' + #numbers.formatDecimal(dashboard.cumulativeGpa, 1, 2) + ' / 5.00'}">GPA: 4.50 / 5.00</span>
                     <span class="badge badge-career"
-                          th:text="${dashboard.earnedCredits + ' / ' + dashboard.requiredCredits + ' Credits'}">6 / 120 Credits</span>
+                          th:text="${dashboard.earnedCredits + ' / ' + dashboard.requiredCredits + ' Credits'}">6 / 360 Credits</span>
                 </div>
+            </section>
+
+            <!-- Profile Picture Upload Card -->
+            <section class="card" aria-label="Profile Picture Upload">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Profile Picture</h3>
+                        <p class="section-subtitle">Upload a JPG, PNG, or WebP avatar (max 2 MB)</p>
+                    </div>
+                </div>
+                <div th:if="${avatarSuccessMessage}" class="alert alert-success" th:text="${avatarSuccessMessage}"></div>
+                <div th:if="${avatarErrorMessage}" class="alert alert-error" th:text="${avatarErrorMessage}"></div>
+                <form th:action="@{/student/profile/avatar}"
+                      method="post"
+                      enctype="multipart/form-data"
+                      class="avatar-upload-form">
+                    <input type="file"
+                           name="avatarFile"
+                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                           class="form-control"
+                           required>
+                    <button type="submit" class="btn btn-primary btn-sm">Upload Avatar</button>
+                </form>
             </section>
 
             <!-- Academic Transcript & GPA Summary Card -->
@@ -61,6 +94,7 @@
                             <th>Credits</th>
                             <th>Status</th>
                             <th>Grade</th>
+                            <th>Verification</th>
                             <th>GPA Points</th>
                         </tr>
                         </thead>
@@ -76,7 +110,12 @@
                                       th:text="${item?.statusLabel ?: 'In Progress'}">Completed</span>
                             </td>
                             <td style="font-weight: 700;" th:text="${item.grade != null ? item.grade : 'In Progress'}">A</td>
-                            <td th:text="${item.gpaPoints != null ? #numbers.formatDecimal(item.gpaPoints, 1, 2) : '—'}">4.00</td>
+                            <td>
+                                <span th:if="${item?.status?.name() == 'COMPLETED' and item.gradeVerified}" class="badge badge-approved">Verified</span>
+                                <span th:if="${item?.status?.name() == 'COMPLETED' and !item.gradeVerified}" class="badge badge-pending">Self-Reported</span>
+                                <span th:if="${item?.status?.name() != 'COMPLETED'}" class="section-subtitle">—</span>
+                            </td>
+                            <td th:text="${item.gpaPoints != null ? #numbers.formatDecimal(item.gpaPoints, 1, 2) : '—'}">5.00</td>
                         </tr>
                         </tbody>
                     </table>
@@ -230,32 +269,77 @@
                     <form th:action="@{/student/profile/password}" method="post">
                         <div class="form-group">
                             <label for="currentPassword" class="form-label">Current Password</label>
-                            <input id="currentPassword"
-                                   type="password"
-                                   name="currentPassword"
-                                   class="form-control"
-                                   required>
+                            <div class="password-input-wrap">
+                                <input id="currentPassword"
+                                       type="password"
+                                       name="currentPassword"
+                                       class="form-control"
+                                       required>
+                                <button type="button"
+                                        class="password-toggle-btn"
+                                        data-password-toggle="currentPassword"
+                                        aria-label="Show current password">
+                                    <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="form-group">
                             <label for="newPassword" class="form-label">New Password</label>
-                            <input id="newPassword"
-                                   type="password"
-                                   name="newPassword"
-                                   minlength="6"
-                                   class="form-control"
-                                   placeholder="At least 6 characters"
-                                   required>
+                            <div class="password-input-wrap">
+                                <input id="newPassword"
+                                       type="password"
+                                       name="newPassword"
+                                       minlength="6"
+                                       class="form-control"
+                                       placeholder="At least 6 characters"
+                                       required>
+                                <button type="button"
+                                        class="password-toggle-btn"
+                                        data-password-toggle="newPassword"
+                                        aria-label="Show new password">
+                                    <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="form-group">
                             <label for="confirmPassword" class="form-label">Confirm New Password</label>
-                            <input id="confirmPassword"
-                                   type="password"
-                                   name="confirmPassword"
-                                   minlength="6"
-                                   class="form-control"
-                                   required>
+                            <div class="password-input-wrap">
+                                <input id="confirmPassword"
+                                       type="password"
+                                       name="confirmPassword"
+                                       minlength="6"
+                                       class="form-control"
+                                       required>
+                                <button type="button"
+                                        class="password-toggle-btn"
+                                        data-password-toggle="confirmPassword"
+                                        aria-label="Show confirm password">
+                                    <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
 
                         <button type="submit" class="btn btn-primary btn-full">Update Password</button>

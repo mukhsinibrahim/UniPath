@@ -17,9 +17,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
+import java.util.List;
 
 /**
- * Controller for Admin User, Advisor creation, and Student-Advisor assignment management.
+ * Controller for Admin User, Advisor creation/approval/deactivation, and Student-Advisor assignment management.
  */
 @Controller
 @RequestMapping("/admin/users")
@@ -39,7 +40,9 @@ public class AdminUserController {
             Principal principal,
             Model model) {
 
-        String normalizedTab = "students".equalsIgnoreCase(tab) ? "students" : "advisors";
+        String normalizedTab = "students".equalsIgnoreCase(tab)
+                ? "students"
+                : ("pending".equalsIgnoreCase(tab) ? "pending" : "advisors");
         populateModel(principal, model, normalizedTab, new AdvisorCreateDTO(), newAdvisor);
         return "admin/users";
     }
@@ -69,6 +72,63 @@ public class AdminUserController {
         }
     }
 
+    @PostMapping("/advisors/{id}/approve")
+    public String approveAdvisor(
+            @PathVariable Long id,
+            RedirectAttributes redirectAttributes) {
+        try {
+            UserResponseDTO approved = adminUserService.approveAdvisorApplication(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Approved advisor application for " + approved.getFullName() + ". Their account is now active.");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/users?tab=pending";
+    }
+
+    @PostMapping("/advisors/{id}/reject")
+    public String rejectAdvisor(
+            @PathVariable Long id,
+            RedirectAttributes redirectAttributes) {
+        try {
+            UserResponseDTO rejected = adminUserService.rejectAdvisorApplication(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Rejected advisor application for " + rejected.getFullName() + ".");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/users?tab=pending";
+    }
+
+    @PostMapping("/advisors/{id}/deactivate")
+    public String deactivateAdvisor(
+            @PathVariable Long id,
+            @RequestParam(value = "status", required = false, defaultValue = "DEACTIVATED") String status,
+            RedirectAttributes redirectAttributes) {
+        try {
+            UserResponseDTO updated = adminUserService.deactivateAdvisor(id, status);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    updated.getFullName() + " marked as " + updated.getAccountStatus() + ". Historical records preserved.");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/users?tab=advisors";
+    }
+
+    @PostMapping("/advisors/{id}/reactivate")
+    public String reactivateAdvisor(
+            @PathVariable Long id,
+            RedirectAttributes redirectAttributes) {
+        try {
+            UserResponseDTO updated = adminUserService.reactivateAdvisor(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Reactivated advisor account for " + updated.getFullName() + ".");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/users?tab=advisors";
+    }
+
     @PostMapping("/students/{studentId}/assign-advisor")
     public String assignAdvisor(
             @PathVariable Long studentId,
@@ -92,8 +152,14 @@ public class AdminUserController {
             AdvisorCreateDTO advisorForm,
             boolean showAdvisorModal) {
 
+        List<UserResponseDTO> advisors = adminUserService.listAdvisors();
+        List<UserResponseDTO> activeAdvisors = adminUserService.listActiveAdvisors();
+        List<UserResponseDTO> pendingAdvisors = adminUserService.listPendingAdvisorApplications();
+
         model.addAttribute("currentUser", adminUserService.getUserByEmail(principal.getName()));
-        model.addAttribute("advisors", adminUserService.listAdvisors());
+        model.addAttribute("advisors", advisors);
+        model.addAttribute("activeAdvisors", activeAdvisors);
+        model.addAttribute("pendingAdvisors", pendingAdvisors);
         model.addAttribute("students", adminUserService.listStudents());
         model.addAttribute("advisorForm", advisorForm);
         model.addAttribute("activeTab", activeTab);

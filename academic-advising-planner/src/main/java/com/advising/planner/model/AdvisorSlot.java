@@ -41,6 +41,18 @@ public class AdvisorSlot {
     @Column(name = "location_or_link", nullable = false, length = 300)
     private String locationOrLink;
 
+    @Column(name = "meeting_platform", nullable = false, length = 50)
+    private String meetingPlatform = "In-Person";
+
+    @Column(name = "meeting_link", nullable = true, length = 350)
+    private String meetingLink;
+
+    @Column(name = "meeting_id", nullable = true, length = 120)
+    private String meetingId;
+
+    @Column(name = "meeting_passcode", nullable = true, length = 120)
+    private String meetingPasscode;
+
     @Column(nullable = false)
     private boolean booked = false;
 
@@ -52,7 +64,57 @@ public class AdvisorSlot {
         this.startTimeUtc = startTimeUtc;
         this.endTimeUtc = endTimeUtc;
         this.locationOrLink = locationOrLink;
+        this.meetingPlatform = inferPlatform(locationOrLink);
+        if (!"In-Person".equalsIgnoreCase(this.meetingPlatform)) {
+            this.meetingLink = locationOrLink;
+        }
         this.booked = false;
+    }
+
+    public AdvisorSlot(
+            User advisor,
+            ZonedDateTime startTimeUtc,
+            ZonedDateTime endTimeUtc,
+            String meetingPlatform,
+            String locationOrLink,
+            String meetingLink,
+            String meetingId,
+            String meetingPasscode) {
+        this.advisor = advisor;
+        this.startTimeUtc = startTimeUtc;
+        this.endTimeUtc = endTimeUtc;
+        String resolvedPlatform = (meetingPlatform != null && !meetingPlatform.isBlank())
+                ? meetingPlatform.trim()
+                : inferPlatform(locationOrLink != null ? locationOrLink : meetingLink);
+        this.meetingPlatform = resolvedPlatform;
+        this.meetingLink = (meetingLink != null && !meetingLink.isBlank()) ? meetingLink.trim() : null;
+        this.meetingId = (meetingId != null && !meetingId.isBlank()) ? meetingId.trim() : null;
+        this.meetingPasscode = (meetingPasscode != null && !meetingPasscode.isBlank()) ? meetingPasscode.trim() : null;
+        if (locationOrLink != null && !locationOrLink.isBlank()) {
+            this.locationOrLink = locationOrLink.trim();
+        } else if (this.meetingLink != null) {
+            this.locationOrLink = this.meetingLink;
+        } else {
+            this.locationOrLink = resolvedPlatform;
+        }
+        this.booked = false;
+    }
+
+    private static String inferPlatform(String locationOrLink) {
+        if (locationOrLink == null) {
+            return "In-Person";
+        }
+        String lower = locationOrLink.toLowerCase();
+        if (lower.contains("meet.google.com")) {
+            return "Google Meet";
+        }
+        if (lower.contains("zoom.us")) {
+            return "Zoom";
+        }
+        if (lower.contains("teams.microsoft.com")) {
+            return "Microsoft Teams";
+        }
+        return "In-Person";
     }
 
     public Long getId() {
@@ -101,6 +163,38 @@ public class AdvisorSlot {
 
     public void setLocationOrLink(String locationOrLink) {
         this.locationOrLink = locationOrLink;
+    }
+
+    public String getMeetingPlatform() {
+        return meetingPlatform != null ? meetingPlatform : "In-Person";
+    }
+
+    public void setMeetingPlatform(String meetingPlatform) {
+        this.meetingPlatform = (meetingPlatform != null && !meetingPlatform.isBlank()) ? meetingPlatform.trim() : "In-Person";
+    }
+
+    public String getMeetingLink() {
+        return meetingLink;
+    }
+
+    public void setMeetingLink(String meetingLink) {
+        this.meetingLink = meetingLink;
+    }
+
+    public String getMeetingId() {
+        return meetingId;
+    }
+
+    public void setMeetingId(String meetingId) {
+        this.meetingId = meetingId;
+    }
+
+    public String getMeetingPasscode() {
+        return meetingPasscode;
+    }
+
+    public void setMeetingPasscode(String meetingPasscode) {
+        this.meetingPasscode = meetingPasscode;
     }
 
     public boolean isBooked() {

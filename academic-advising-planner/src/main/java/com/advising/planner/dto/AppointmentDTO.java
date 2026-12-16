@@ -23,6 +23,10 @@ public class AppointmentDTO {
     private ZonedDateTime startTimeUtc;
     private ZonedDateTime endTimeUtc;
     private String locationOrLink;
+    private String meetingPlatform;
+    private String meetingLink;
+    private String meetingId;
+    private String meetingPasscode;
     private AppointmentStatus status;
     private String statusLabel;
     private String meetingAgenda;
@@ -128,6 +132,38 @@ public class AppointmentDTO {
 
     public void setLocationOrLink(String locationOrLink) {
         this.locationOrLink = locationOrLink;
+    }
+
+    public String getMeetingPlatform() {
+        return meetingPlatform;
+    }
+
+    public void setMeetingPlatform(String meetingPlatform) {
+        this.meetingPlatform = meetingPlatform;
+    }
+
+    public String getMeetingLink() {
+        return meetingLink;
+    }
+
+    public void setMeetingLink(String meetingLink) {
+        this.meetingLink = meetingLink;
+    }
+
+    public String getMeetingId() {
+        return meetingId;
+    }
+
+    public void setMeetingId(String meetingId) {
+        this.meetingId = meetingId;
+    }
+
+    public String getMeetingPasscode() {
+        return meetingPasscode;
+    }
+
+    public void setMeetingPasscode(String meetingPasscode) {
+        this.meetingPasscode = meetingPasscode;
     }
 
     public AppointmentStatus getStatus() {

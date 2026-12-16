@@ -1,6 +1,7 @@
 package com.advising.planner;
 
 import com.advising.planner.model.AcademicPlanStatus;
+import com.advising.planner.model.AcademicProgram;
 import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.ContactType;
 import com.advising.planner.model.Course;
@@ -9,6 +10,7 @@ import com.advising.planner.model.Role;
 import com.advising.planner.model.StudentContactMethod;
 import com.advising.planner.model.StudentCoursePlan;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.AcademicProgramRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.StudentContactMethodRepository;
@@ -65,6 +67,9 @@ class Milestone3IntegrationTests {
     private CareerPathRepository careerPathRepository;
 
     @Autowired
+    private AcademicProgramRepository academicProgramRepository;
+
+    @Autowired
     private StudentCoursePlanRepository studentCoursePlanRepository;
 
     @Autowired
@@ -89,7 +94,7 @@ class Milestone3IntegrationTests {
         assertThat(student.getTargetCareer()).isNotNull();
         assertThat(student.getTargetCareer().getTitle()).isEqualTo("Backend Software Engineer");
         assertThat(student.getPlanStatus()).isEqualTo(AcademicPlanStatus.DRAFT);
-        assertThat(student.getRequiredCredits()).isEqualTo(120);
+        assertThat(student.getRequiredCredits()).isEqualTo(360);
 
         List<StudentCoursePlan> plans = studentCoursePlanRepository.findByStudentOrderBySemesterNumberAsc(student);
         assertThat(plans).hasSize(4);
@@ -171,7 +176,8 @@ class Milestone3IntegrationTests {
                 .andExpect(view().name("student/dashboard"))
                 .andExpect(content().string(containsString("Alex Rivera")))
                 .andExpect(content().string(containsString("CS-2026-001")))
-                .andExpect(content().string(containsString("3.75")))
+                .andExpect(content().string(containsString("4.50")))
+                .andExpect(content().string(containsString("First Class")))
                 .andExpect(content().string(containsString("Backend Software Engineer")))
                 .andExpect(content().string(containsString("Spring Boot")));
 
@@ -180,8 +186,9 @@ class Milestone3IntegrationTests {
                 .andExpect(jsonPath("$.earnedCredits").value(6))
                 .andExpect(jsonPath("$.inProgressCredits").value(4))
                 .andExpect(jsonPath("$.plannedCredits").value(3))
-                .andExpect(jsonPath("$.remainingCredits").value(107))
-                .andExpect(jsonPath("$.skillMatchPercentage").value(75))
+                .andExpect(jsonPath("$.remainingCredits").value(347))
+                .andExpect(jsonPath("$.skillMatchPercentage").value(63))
+                .andExpect(jsonPath("$.projectedReadinessPercent").value(75))
                 .andExpect(jsonPath("$.missingSkills", hasItem("Spring Boot")));
     }
 
@@ -271,8 +278,8 @@ class Milestone3IntegrationTests {
                         .content(payload))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.simulatedCareerTitle").value("Backend Software Engineer"))
-                .andExpect(jsonPath("$.currentSkillReadinessPercent").value(75))
-                .andExpect(jsonPath("$.simulatedSkillReadinessPercent").value(100))
+                .andExpect(jsonPath("$.currentSkillReadinessPercent").value(63))
+                .andExpect(jsonPath("$.simulatedSkillReadinessPercent").value(88))
                 .andExpect(jsonPath("$.readinessDeltaPercent").value(25))
                 .andExpect(jsonPath("$.addedCredits").value(4))
                 .andExpect(jsonPath("$.missingSkills").isEmpty())
@@ -406,6 +413,19 @@ class Milestone3IntegrationTests {
                 .andExpect(content().string(containsString("CS205")))
                 .andExpect(content().string(containsString("CS201")))
                 .andExpect(content().string(containsString("CS210")))
+                .andExpect(content().string(containsString("class=\"semester-course-item\"")))
+                .andExpect(content().string(containsString("Grade: A")))
+                .andExpect(content().string(containsString("Grade: B+")))
+                .andExpect(content().string(containsString("Remove")))
+                .andExpect(content().string(not(containsString("No courses scheduled for Semester 1 yet."))))
+                .andExpect(content().string(not(containsString("No courses scheduled for Semester 2 yet."))))
+                .andExpect(content().string(not(containsString("No courses scheduled for Semester 3 yet."))))
+                .andExpect(content().string(not(containsString("No courses scheduled for Semester 4 yet."))))
+                .andExpect(content().string(containsString("Offered: Semester 1")))
+                .andExpect(content().string(containsString("Offered: Semester 2")))
+                .andExpect(content().string(containsString("Already in Plan")))
+                .andExpect(content().string(containsString("action=\"/student/planner/add\"")))
+                .andExpect(content().string(containsString("Load Program Roadmap")))
                 .andExpect(content().string(containsString("Backend Software Engineer")))
                 .andExpect(content().string(containsString("What-If Scenario Simulator")));
 
@@ -415,6 +435,62 @@ class Milestone3IntegrationTests {
                 .andExpect(content().string(containsString("Academic Transcript")))
                 .andExpect(content().string(containsString("Multi-Channel Contact Preferences")))
                 .andExpect(content().string(containsString("student@portal.edu")));
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "student@portal.edu", roles = "STUDENT")
+    void plannerAddEndpointSchedulesUnscheduledCourseIntoTargetSemester() throws Exception {
+        Course cs301 = courseRepository.findByCodeIgnoreCase("CS301").orElseThrow();
+
+        mockMvc.perform(post("/student/planner/add")
+                        .with(csrf())
+                        .param("courseId", cs301.getId().toString())
+                        .param("semesterNumber", "4")
+                        .param("status", PlanCourseStatus.PLANNED.name()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/student/planner"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        mockMvc.perform(get("/student/planner"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("CS301")));
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "autopop.student@portal.edu", roles = "STUDENT")
+    void autoPopulateLoadsStarterProgramCoursesWhenRoadmapIsEmpty() throws Exception {
+        AcademicProgram bcs = academicProgramRepository.findByCodeIgnoreCase("BCS").orElseThrow();
+        User student = new User(
+                "Auto Populate Student",
+                "autopop.student@portal.edu",
+                passwordEncoder.encode("secret123"),
+                Role.STUDENT
+        );
+        student.setRegistrationNumber("CS-2026-555");
+        student.setAcademicProgram(bcs);
+        student.setProgram(bcs.getName());
+        student.setCurrentYear(1);
+        userRepository.save(student);
+
+        mockMvc.perform(post("/student/planner/auto-populate")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/student/planner"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        List<StudentCoursePlan> plans = studentCoursePlanRepository.findByStudentOrderBySemesterNumberAscCourse_CodeAsc(student);
+        assertThat(plans).extracting(p -> p.getCourse().getCode())
+                .containsExactlyInAnyOrder("CS101", "CS201", "CS205", "CS210")
+                .doesNotContain("CS301", "CS320");
+
+        // Running auto-populate again when roadmap is non-empty should fail gracefully
+        mockMvc.perform(post("/student/planner/auto-populate")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/student/planner"))
+                .andExpect(flash().attributeExists("errorMessage"));
     }
 
     @Test
