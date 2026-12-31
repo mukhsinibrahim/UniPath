@@ -118,28 +118,132 @@
                     <span class="field-error" th:if="${#fields.hasErrors('currentYear')}" th:errors="*{currentYear}">Year error</span>
                 </div>
 
-                <div class="form-group form-group-full">
-                    <label class="form-label" for="academicLevel">Academic Level (UQF / NTA)</label>
-                    <select id="academicLevel" th:field="*{academicLevel}" class="form-control" required>
-                        <option value="" disabled selected>Select UQF / NTA level</option>
-                        <option th:each="lvl : ${academicLevels}"
-                                th:value="${lvl}"
-                                th:text="${lvl.displayLabel}">Bachelor Degree — UQF Level 8</option>
-                    </select>
-                    <span class="field-error" th:if="${#fields.hasErrors('academicLevel')}" th:errors="*{academicLevel}">Level error</span>
-                </div>
+                <div class="form-group form-group-full" id="programPickerSection">
+                    <label class="form-label" for="programSearchInput">Academic Program</label>
 
-                <div class="form-group form-group-full">
-                    <label class="form-label" for="academicProgramId">Academic Program</label>
-                    <select id="academicProgramId" th:field="*{academicProgramId}" class="form-control" required>
-                        <option value="" disabled selected>Select your degree / diploma program</option>
-                        <option th:each="prog : ${academicPrograms}"
-                                th:value="${prog.id}"
-                                th:text="${prog.code + ' — ' + prog.name + ' (' + prog.requiredCredits + ' cr)'}">
-                            BCS — BSc in Computer Science (360 cr)
-                        </option>
-                    </select>
+                    <!-- Hidden inputs bound to StudentRegistrationDto -->
+                    <input type="hidden" id="programId" name="programId" th:value="*{programId != null ? programId : academicProgramId}">
+
+                    <!-- Searchable Combobox Mode -->
+                    <div id="programComboboxWrap"
+                         class="program-combobox"
+                         th:style="${requestFallbackOpen} ? 'display: none;' : ''">
+                        <div class="program-combobox-input-wrap">
+                            <svg class="program-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <input id="programSearchInput"
+                                   type="text"
+                                   class="form-control program-combobox-input"
+                                   autocomplete="off"
+                                   role="combobox"
+                                   aria-expanded="false"
+                                   aria-controls="programDropdownList"
+                                   aria-autocomplete="list"
+                                   th:value="${selectedProgramDisplay != null ? selectedProgramDisplay : ''}"
+                                   placeholder="Search your program (e.g. Computer Science, Diploma...)">
+                            <span id="programSelectedBadge"
+                                  class="program-selected-badge"
+                                  th:style="${selectedProgramDisplay != null} ? 'display: inline-flex;' : 'display: none;'"
+                                  title="Program selected">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </span>
+                            <button type="button"
+                                    id="programClearBtn"
+                                    class="program-clear-btn"
+                                    aria-label="Clear selected program"
+                                    th:style="${selectedProgramDisplay != null} ? 'display: inline-flex;' : 'display: none;'">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div id="programDropdownList" class="program-dropdown" role="listbox" style="display: none;">
+                            <div id="programDropdownItems"></div>
+                            <button type="button"
+                                    id="requestUnlistedTrigger"
+                                    class="program-dropdown-fallback">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="12" y1="8" x2="12" y2="16"></line>
+                                    <line x1="8" y1="12" x2="16" y2="12"></line>
+                                </svg>
+                                <span>Can't find your program? <strong>Request to add it</strong></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <span class="field-error" th:if="${#fields.hasErrors('programId')}" th:errors="*{programId}">Program error</span>
                     <span class="field-error" th:if="${#fields.hasErrors('academicProgramId')}" th:errors="*{academicProgramId}">Program error</span>
+
+                    <!-- Inline Fallback: Request Unlisted Program -->
+                    <div id="unlistedProgramPanel"
+                         class="unlisted-program-panel"
+                         th:style="${requestFallbackOpen} ? 'display: block;' : 'display: none;'">
+                        <div class="unlisted-program-header">
+                            <div>
+                                <strong>Request an Unlisted Program</strong>
+                                <div class="section-subtitle">
+                                    We'll register your account right away and notify the Admin to add or map your program.
+                                </div>
+                            </div>
+                            <button type="button" id="backToProgramSearchBtn" class="btn-link-sm">
+                                &larr; Back to program search
+                            </button>
+                        </div>
+
+                        <div class="form-grid" style="margin-top: 10px;">
+                            <div class="form-group form-group-full">
+                                <label class="form-label" for="requestedProgramName">Program Name</label>
+                                <input id="requestedProgramName"
+                                       type="text"
+                                       th:field="*{requestedProgramName}"
+                                       class="form-control"
+                                       maxlength="120"
+                                       placeholder="e.g. BSc in Data Science &amp; AI">
+                                <span class="field-error" th:if="${#fields.hasErrors('requestedProgramName')}" th:errors="*{requestedProgramName}"></span>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="requestedQualificationLevel">Qualification Level (UQF / NTA)</label>
+                                <select id="requestedQualificationLevel" th:field="*{requestedQualificationLevel}" class="form-control">
+                                    <option value="">Select qualification level</option>
+                                    <option value="Certificate — NTA Level 4/5">Certificate &mdash; NTA Level 4/5</option>
+                                    <option value="Ordinary Diploma — NTA Level 6">Ordinary Diploma &mdash; NTA Level 6</option>
+                                    <option value="Bachelor Degree — UQF Level 8">Bachelor Degree &mdash; UQF Level 8</option>
+                                    <option value="Postgraduate / Master — UQF Level 9">Postgraduate / Master &mdash; UQF Level 9</option>
+                                </select>
+                                <span class="field-error" th:if="${#fields.hasErrors('requestedQualificationLevel')}" th:errors="*{requestedQualificationLevel}"></span>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="requestedDepartment">Department (Optional)</label>
+                                <input id="requestedDepartment"
+                                       type="text"
+                                       th:field="*{requestedDepartment}"
+                                       class="form-control"
+                                       maxlength="150"
+                                       placeholder="e.g. Computer Science">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Serialized active programs for zero-dependency vanilla-JS filtering -->
+                    <div id="activeProgramsData" style="display: none;" aria-hidden="true">
+                        <span th:each="prog : ${activePrograms}"
+                              class="js-program-option"
+                              th:attr="data-id=${prog.id},
+                                       data-code=${prog.code},
+                                       data-name=${prog.name},
+                                       data-level=${prog.qualificationLevel != null ? prog.qualificationLevel : ''},
+                                       data-department=${prog.department != null ? prog.department : ''},
+                                       data-credits=${prog.requiredCredits}"></span>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -210,5 +314,238 @@
     <div th:replace="~{fragments/safari-footer :: safariFooter}"></div>
 
 <script th:src="@{/js/app.js(v='3.2')}"></script>
+<script>
+    (function () {
+        'use strict';
+        document.addEventListener('DOMContentLoaded', function () {
+            var dataNodes = document.querySelectorAll('#activeProgramsData .js-program-option');
+            var programs = Array.prototype.map.call(dataNodes, function (el) {
+                return {
+                    id: el.getAttribute('data-id') || '',
+                    code: el.getAttribute('data-code') || '',
+                    name: el.getAttribute('data-name') || '',
+                    level: el.getAttribute('data-level') || '',
+                    department: el.getAttribute('data-department') || '',
+                    credits: el.getAttribute('data-credits') || ''
+                };
+            });
+
+            var comboboxWrap = document.getElementById('programComboboxWrap');
+            var searchInput = document.getElementById('programSearchInput');
+            var hiddenProgramId = document.getElementById('programId');
+            var selectedBadge = document.getElementById('programSelectedBadge');
+            var clearBtn = document.getElementById('programClearBtn');
+            var dropdown = document.getElementById('programDropdownList');
+            var itemsContainer = document.getElementById('programDropdownItems');
+            var fallbackBtn = document.getElementById('requestUnlistedTrigger');
+
+            var unlistedPanel = document.getElementById('unlistedProgramPanel');
+            var backToSearchBtn = document.getElementById('backToProgramSearchBtn');
+            var reqNameInput = document.getElementById('requestedProgramName');
+            var reqLevelSelect = document.getElementById('requestedQualificationLevel');
+            var reqDeptInput = document.getElementById('requestedDepartment');
+
+            if (!searchInput || !hiddenProgramId || !dropdown || !itemsContainer) {
+                return;
+            }
+
+            var focusedIndex = -1;
+            var currentMatches = [];
+
+            function setSelectedState(isSelected) {
+                if (selectedBadge) selectedBadge.style.display = isSelected ? 'inline-flex' : 'none';
+                if (clearBtn) clearBtn.style.display = isSelected ? 'inline-flex' : 'none';
+            }
+
+            function closeDropdown() {
+                dropdown.style.display = 'none';
+                searchInput.setAttribute('aria-expanded', 'false');
+                focusedIndex = -1;
+            }
+
+            function clearFallbackFields() {
+                if (reqNameInput) reqNameInput.value = '';
+                if (reqLevelSelect) reqLevelSelect.value = '';
+                if (reqDeptInput) reqDeptInput.value = '';
+            }
+
+            function selectProgram(prog) {
+                hiddenProgramId.value = prog.id;
+                searchInput.value = prog.code + ' — ' + prog.name;
+                clearFallbackFields();
+                setSelectedState(true);
+                closeDropdown();
+            }
+
+            function renderDropdown(query) {
+                var q = (query || '').trim().toLowerCase();
+                currentMatches = programs.filter(function (p) {
+                    if (!q) return true;
+                    return p.name.toLowerCase().indexOf(q) !== -1
+                        || p.code.toLowerCase().indexOf(q) !== -1
+                        || p.level.toLowerCase().indexOf(q) !== -1
+                        || p.department.toLowerCase().indexOf(q) !== -1;
+                });
+
+                itemsContainer.innerHTML = '';
+                focusedIndex = -1;
+
+                if (currentMatches.length === 0) {
+                    var empty = document.createElement('div');
+                    empty.className = 'program-empty-msg';
+                    empty.textContent = q
+                        ? 'No active programs matched "' + query.trim() + '".'
+                        : 'No active programs available.';
+                    itemsContainer.appendChild(empty);
+                    if (fallbackBtn) fallbackBtn.classList.add('is-highlighted');
+                } else {
+                    if (fallbackBtn) fallbackBtn.classList.remove('is-highlighted');
+                    currentMatches.forEach(function (prog) {
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'program-option';
+                        btn.setAttribute('role', 'option');
+
+                        var top = document.createElement('div');
+                        top.className = 'program-option-top';
+
+                        var codeSpan = document.createElement('span');
+                        codeSpan.className = 'program-option-code';
+                        codeSpan.textContent = prog.code;
+
+                        var nameSpan = document.createElement('span');
+                        nameSpan.textContent = prog.name;
+
+                        top.appendChild(codeSpan);
+                        top.appendChild(nameSpan);
+
+                        var meta = document.createElement('div');
+                        meta.className = 'program-option-meta';
+                        var parts = [];
+                        if (prog.level) parts.push(prog.level);
+                        if (prog.department) parts.push(prog.department);
+                        if (prog.credits) parts.push(prog.credits + ' cr');
+                        meta.textContent = parts.join(' • ');
+
+                        btn.appendChild(top);
+                        btn.appendChild(meta);
+                        btn.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            selectProgram(prog);
+                        });
+                        itemsContainer.appendChild(btn);
+                    });
+                }
+
+                dropdown.style.display = 'flex';
+                searchInput.setAttribute('aria-expanded', 'true');
+            }
+
+            function openFallbackMode() {
+                var typed = (searchInput.value || '').trim();
+                hiddenProgramId.value = '';
+                setSelectedState(false);
+                closeDropdown();
+                if (comboboxWrap) comboboxWrap.style.display = 'none';
+                if (unlistedPanel) unlistedPanel.style.display = 'block';
+                if (reqNameInput && !reqNameInput.value && typed) {
+                    reqNameInput.value = typed;
+                }
+                if (reqNameInput) reqNameInput.focus();
+            }
+
+            function backToSearchMode() {
+                clearFallbackFields();
+                if (unlistedPanel) unlistedPanel.style.display = 'none';
+                if (comboboxWrap) comboboxWrap.style.display = 'block';
+                searchInput.focus();
+                renderDropdown(searchInput.value);
+            }
+
+            searchInput.addEventListener('focus', function () {
+                if (!hiddenProgramId.value) {
+                    renderDropdown(searchInput.value);
+                } else {
+                    renderDropdown('');
+                }
+            });
+
+            searchInput.addEventListener('input', function () {
+                hiddenProgramId.value = '';
+                setSelectedState(false);
+                renderDropdown(searchInput.value);
+            });
+
+            searchInput.addEventListener('keydown', function (e) {
+                var options = itemsContainer.querySelectorAll('.program-option');
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (dropdown.style.display === 'none') {
+                        renderDropdown(searchInput.value);
+                        return;
+                    }
+                    if (options.length > 0) {
+                        focusedIndex = (focusedIndex + 1) % options.length;
+                        Array.prototype.forEach.call(options, function (el, idx) {
+                            el.classList.toggle('is-focused', idx === focusedIndex);
+                        });
+                        options[focusedIndex].scrollIntoView({ block: 'nearest' });
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (options.length > 0) {
+                        focusedIndex = focusedIndex <= 0 ? options.length - 1 : focusedIndex - 1;
+                        Array.prototype.forEach.call(options, function (el, idx) {
+                            el.classList.toggle('is-focused', idx === focusedIndex);
+                        });
+                        options[focusedIndex].scrollIntoView({ block: 'nearest' });
+                    }
+                } else if (e.key === 'Enter' && focusedIndex >= 0 && currentMatches[focusedIndex]) {
+                    e.preventDefault();
+                    selectProgram(currentMatches[focusedIndex]);
+                } else if (e.key === 'Escape') {
+                    closeDropdown();
+                }
+            });
+
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function () {
+                    hiddenProgramId.value = '';
+                    searchInput.value = '';
+                    setSelectedState(false);
+                    searchInput.focus();
+                    renderDropdown('');
+                });
+            }
+
+            if (fallbackBtn) {
+                fallbackBtn.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    openFallbackMode();
+                });
+                fallbackBtn.addEventListener('click', openFallbackMode);
+            }
+
+            if (backToSearchBtn) {
+                backToSearchBtn.addEventListener('click', backToSearchMode);
+            }
+
+            document.addEventListener('click', function (e) {
+                if (comboboxWrap && !comboboxWrap.contains(e.target)) {
+                    closeDropdown();
+                }
+            });
+
+            // Restore selected state if validation returned with a programId
+            if (hiddenProgramId.value && !searchInput.value) {
+                var matched = programs.filter(function (p) { return p.id === hiddenProgramId.value; })[0];
+                if (matched) {
+                    searchInput.value = matched.code + ' — ' + matched.name;
+                    setSelectedState(true);
+                }
+            }
+        });
+    })();
+</script>
 </body>
 </html>

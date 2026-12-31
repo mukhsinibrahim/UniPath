@@ -24,6 +24,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByRoleOrderByFullNameAsc(Role role);
 
+    List<User> findByRoleAndEnabledTrueAndAccountStatusIgnoreCase(Role role, String accountStatus);
+
+    long countByAcademicProgram_Id(Long programId);
+
+    List<User> findByAcademicProgram_Id(Long programId);
+
     long countByAssignedAdvisor_Id(Long advisorId);
 
     List<User> findByTargetCareer_Id(Long careerPathId);

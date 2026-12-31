@@ -76,6 +76,19 @@
                     <div class="kpi-sub">Active faculty advising staff</div>
                 </article>
 
+                <a th:href="@{/admin/programs}" class="card kpi-card kpi-accent-ocean" style="text-decoration: none; color: inherit;">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Academic Programs</span>
+                        <span th:if="${pendingProgramRequestsCount != null and pendingProgramRequestsCount > 0}"
+                              class="badge badge-gold"
+                              th:text="${pendingProgramRequestsCount + ' Pending'}">1 Pending</span>
+                        <span th:if="${pendingProgramRequestsCount == null or pendingProgramRequestsCount == 0}"
+                              class="badge badge-approved">Active</span>
+                    </div>
+                    <div class="kpi-value" th:text="${activeProgramsCount ?: 0}">7</div>
+                    <div class="kpi-sub">Active degree &amp; diploma tracks</div>
+                </a>
+
                 <article class="card kpi-card kpi-accent-navy">
                     <div class="kpi-header">
                         <span class="kpi-label">Total Courses</span>
@@ -104,6 +117,16 @@
                     </div>
                 </div>
                 <div class="quick-actions-grid">
+                    <a th:href="@{/admin/programs}" class="action-card">
+                        <div class="action-card-icon career">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                                <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                            </svg>
+                        </div>
+                        <div class="action-card-title">Academic Programs</div>
+                        <p class="action-card-desc">Manage degree/diploma programs, review unlisted requests, and link curriculum.</p>
+                    </a>
                     <a th:href="@{/admin/courses}" class="action-card">
                         <div class="action-card-icon">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -184,7 +207,7 @@
                                       th:classappend="${u.role.name() == 'ADMIN'} ? ' badge-role-admin' : (${u.role.name() == 'ADVISOR'} ? ' badge-role-advisor' : ' badge-role-student')"
                                       th:text="${u.role}">STUDENT</span>
                             </td>
-                            <td th:text="${u.program != null ? u.program : (u.department != null ? u.department : 'System Administration')}">Program</td>
+                            <td th:text="${u.program != null ? u.program : (u.department != null ? u.department : (u.role.name() == 'STUDENT' ? 'Pending Program' : 'System Administration'))}">Program</td>
                             <td>
                                 <span th:if="${u.role.name() == 'STUDENT'}">
                                     <span th:text="${u.registrationNumber != null ? u.registrationNumber : 'Pending'}">CS-2026-001</span>

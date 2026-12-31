@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${program.code + ' Curriculum | EduPath Admin'}">Program Curriculum | EduPath Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div style="margin-bottom: 12px;">
+                <a th:href="@{/admin/programs}" class="btn btn-secondary btn-sm">&larr; Back to Academic Programs</a>
+            </div>
+
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Program Summary Strip -->
+            <section class="welcome-strip">
+                <div>
+                    <h2 class="welcome-title">
+                        <span th:text="${program.code}">BCS</span> &mdash; <span th:text="${program.name}">BSc in Computer Science</span>
+                    </h2>
+                    <div class="welcome-meta">
+                        <span class="meta-pill" th:text="${program.qualificationLevel}">Bachelor Degree — UQF Level 8</span>
+                        <span class="meta-pill" th:if="${program.department != null and !program.department.isEmpty()}" th:text="${program.department}">Computer Science</span>
+                        <span class="meta-pill" th:text="${program.durationSemesters + ' Semesters • ' + program.requiredCredits + ' Credits'}">6 Semesters • 360 Credits</span>
+                        <span class="meta-pill" th:text="${program.enrolledStudentCount + ' Enrolled Student(s)'}">1 Enrolled Student(s)</span>
+                    </div>
+                </div>
+                <span class="badge"
+                      th:classappend="${program.active} ? ' badge-approved' : ' badge-draft'"
+                      th:text="${program.active} ? 'Active' : 'Archived'">Active</span>
+            </section>
+
+            <!-- Curriculum Linking Tabs -->
+            <section class="toolbar" aria-label="Curriculum Tabs">
+                <div class="tabs-bar" style="border-bottom: none; padding-bottom: 0;">
+                    <button type="button"
+                            class="tab-button"
+                            th:classappend="${activeTab == 'courses'} ? ' active'"
+                            data-tab-btn="courses">
+                        Assigned Courses (<span th:text="${program.courseCount}">0</span>)
+                    </button>
+                    <button type="button"
+                            class="tab-button"
+                            th:classappend="${activeTab == 'careers'} ? ' active'"
+                            data-tab-btn="careers">
+                        Related Career Paths (<span th:text="${program.careerCount}">0</span>)
+                    </button>
+                    <button type="button"
+                            class="tab-button"
+                            th:classappend="${activeTab == 'opportunities'} ? ' active'"
+                            data-tab-btn="opportunities">
+                        Related Opportunities (<span th:text="${program.opportunityCount}">0</span>)
+                    </button>
+                </div>
+
+                <div class="toolbar-actions">
+                    <a th:href="@{/admin/courses}" class="btn btn-secondary btn-sm">+ Manage Courses</a>
+                    <a th:href="@{/admin/careers}" class="btn btn-secondary btn-sm">+ Manage Careers</a>
+                    <a th:href="@{/admin/opportunities}" class="btn btn-secondary btn-sm">+ Manage Opportunities</a>
+                </div>
+            </section>
+
+            <!-- Courses Tab Panel -->
+            <section class="card tab-panel"
+                     th:classappend="${activeTab == 'courses'} ? ' active'"
+                     data-tab-panel="courses">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Assigned Courses</h3>
+                        <p class="section-subtitle">
+                            Check the courses belonging to <strong th:text="${program.code}">BCS</strong>. Shared foundation courses can be linked to multiple programs.
+                        </p>
+                    </div>
+                    <a th:href="@{/admin/courses(newCourse=true)}" class="btn btn-secondary btn-sm">Create Missing Course</a>
+                </div>
+
+                <form th:action="@{/admin/programs/{id}/courses(id=${program.id})}" method="post">
+                    <div class="toolbar" style="padding: 0 0 12px 0; border: none; background: transparent; box-shadow: none;">
+                        <input type="search"
+                               class="form-control js-checklist-filter"
+                               data-filter-target="coursesChecklist"
+                               placeholder="Filter courses by code, title, or category..."
+                               style="max-width: 360px;">
+                        <div class="toolbar-actions">
+                            <button type="button" class="btn btn-secondary btn-sm js-check-all" data-target="coursesChecklist">Select All Visible</button>
+                            <button type="button" class="btn btn-secondary btn-sm js-uncheck-all" data-target="coursesChecklist">Clear All Visible</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Save Assigned Courses</button>
+                        </div>
+                    </div>
+
+                    <div id="coursesChecklist" class="table-responsive" th:if="${!#lists.isEmpty(allCourses)}">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th style="width: 48px;">Link</th>
+                                <th>Code</th>
+                                <th>Course Title</th>
+                                <th>Credits</th>
+                                <th>Category</th>
+                                <th>Semester Offered</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="c : ${allCourses}"
+                                class="js-filter-row"
+                                th:attr="data-search=${(c.code + ' ' + c.title + ' ' + c.category + ' ' + c.semesterOffered).toLowerCase()}">
+                                <td>
+                                    <input type="checkbox"
+                                           name="courseIds"
+                                           th:value="${c.id}"
+                                           th:checked="${program.linkedCourseIds.contains(c.id)}"
+                                           aria-label="Assign course">
+                                </td>
+                                <td>
+                                    <strong class="course-code-tip"
+                                            th:text="${c.code}"
+                                            th:attr="data-course-name=${c.title}"
+                                            th:title="${c.code + ' — ' + c.title}">CS101</strong>
+                                </td>
+                                <td th:text="${c.title}">Introduction to Programming</td>
+                                <td th:text="${c.credits}">3</td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${c.category == 'Core'} ? ' badge-role' : ' badge-career'"
+                                          th:text="${c.category}">Core</span>
+                                </td>
+                                <td th:text="${c.semesterOffered}">Semester 1</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(allCourses)}">
+                        No courses exist yet. <a th:href="@{/admin/courses(newCourse=true)}">Create a course</a> first.
+                    </div>
+
+                    <div style="margin-top: 16px; display: flex; justify-content: flex-end;" th:if="${!#lists.isEmpty(allCourses)}">
+                        <button type="submit" class="btn btn-primary">Save Assigned Courses</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Career Paths Tab Panel -->
+            <section class="card tab-panel"
+                     th:classappend="${activeTab == 'careers'} ? ' active'"
+                     data-tab-panel="careers">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Related Career Paths</h3>
+                        <p class="section-subtitle">
+                            Assign career tracks recommended for graduates of <strong th:text="${program.name}">BSc in Computer Science</strong>.
+                        </p>
+                    </div>
+                    <a th:href="@{/admin/careers}" class="btn btn-secondary btn-sm">Create Missing Career</a>
+                </div>
+
+                <form th:action="@{/admin/programs/{id}/careers(id=${program.id})}" method="post">
+                    <div class="toolbar" style="padding: 0 0 12px 0; border: none; background: transparent; box-shadow: none;">
+                        <input type="search"
+                               class="form-control js-checklist-filter"
+                               data-filter-target="careersChecklist"
+                               placeholder="Filter career paths by title or demand..."
+                               style="max-width: 360px;">
+                        <div class="toolbar-actions">
+                            <button type="button" class="btn btn-secondary btn-sm js-check-all" data-target="careersChecklist">Select All Visible</button>
+                            <button type="button" class="btn btn-secondary btn-sm js-uncheck-all" data-target="careersChecklist">Clear All Visible</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Save Linked Careers</button>
+                        </div>
+                    </div>
+
+                    <div id="careersChecklist" class="table-responsive" th:if="${!#lists.isEmpty(allCareers)}">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th style="width: 48px;">Link</th>
+                                <th>Career Path</th>
+                                <th>Demand Level</th>
+                                <th>Salary Range</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="cp : ${allCareers}"
+                                class="js-filter-row"
+                                th:attr="data-search=${(cp.title + ' ' + (cp.demandLevel ?: '')).toLowerCase()}">
+                                <td>
+                                    <input type="checkbox"
+                                           name="careerIds"
+                                           th:value="${cp.id}"
+                                           th:checked="${program.linkedCareerIds.contains(cp.id)}"
+                                           aria-label="Assign career path">
+                                </td>
+                                <td>
+                                    <div style="font-weight: 600;" th:text="${cp.title}">Backend Software Engineer</div>
+                                    <div class="section-subtitle" th:text="${cp.description}">Description</div>
+                                </td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${cp.demandLevel == 'High'} ? ' badge-gold' : ' badge-career'"
+                                          th:text="${cp.demandLevel}">High</span>
+                                </td>
+                                <td th:text="${cp.averageSalaryRange != null ? cp.averageSalaryRange : '—'}">$75,000 - $115,000 / yr</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(allCareers)}">
+                        No career paths exist yet. <a th:href="@{/admin/careers}">Add a career path</a> first.
+                    </div>
+
+                    <div style="margin-top: 16px; display: flex; justify-content: flex-end;" th:if="${!#lists.isEmpty(allCareers)}">
+                        <button type="submit" class="btn btn-primary">Save Linked Careers</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Opportunities Tab Panel -->
+            <section class="card tab-panel"
+                     th:classappend="${activeTab == 'opportunities'} ? ' active'"
+                     data-tab-panel="opportunities">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Related Opportunities</h3>
+                        <p class="section-subtitle">
+                            Link internships, capstone projects, and research roles prioritized for <strong th:text="${program.code}">BCS</strong> students.
+                        </p>
+                    </div>
+                    <a th:href="@{/admin/opportunities}" class="btn btn-secondary btn-sm">Create Missing Opportunity</a>
+                </div>
+
+                <form th:action="@{/admin/programs/{id}/opportunities(id=${program.id})}" method="post">
+                    <div class="toolbar" style="padding: 0 0 12px 0; border: none; background: transparent; box-shadow: none;">
+                        <input type="search"
+                               class="form-control js-checklist-filter"
+                               data-filter-target="opportunitiesChecklist"
+                               placeholder="Filter opportunities by title, org, or type..."
+                               style="max-width: 360px;">
+                        <div class="toolbar-actions">
+                            <button type="button" class="btn btn-secondary btn-sm js-check-all" data-target="opportunitiesChecklist">Select All Visible</button>
+                            <button type="button" class="btn btn-secondary btn-sm js-uncheck-all" data-target="opportunitiesChecklist">Clear All Visible</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Save Linked Opportunities</button>
+                        </div>
+                    </div>
+
+                    <div id="opportunitiesChecklist" class="table-responsive" th:if="${!#lists.isEmpty(allOpportunities)}">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th style="width: 48px;">Link</th>
+                                <th>Opportunity</th>
+                                <th>Type</th>
+                                <th>Location</th>
+                                <th>Deadline</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="opp : ${allOpportunities}"
+                                class="js-filter-row"
+                                th:attr="data-search=${(opp.title + ' ' + opp.organization + ' ' + opp.type.name() + ' ' + opp.location).toLowerCase()}">
+                                <td>
+                                    <input type="checkbox"
+                                           name="opportunityIds"
+                                           th:value="${opp.id}"
+                                           th:checked="${program.linkedOpportunityIds.contains(opp.id)}"
+                                           aria-label="Assign opportunity">
+                                </td>
+                                <td>
+                                    <div style="font-weight: 600;" th:text="${opp.title}">Backend Software Engineering Intern</div>
+                                    <div class="section-subtitle" th:text="${opp.organization}">NMB Bank</div>
+                                </td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${opp.type.name() == 'INTERNSHIP'} ? ' badge-approved' : (${opp.type.name() == 'RESEARCH'} ? ' badge-career' : ' badge-role')"
+                                          th:text="${opp.type}">INTERNSHIP</span>
+                                </td>
+                                <td th:text="${opp.location}">Arusha / Hybrid</td>
+                                <td th:text="${opp.deadline != null ? #temporals.format(opp.deadline, 'dd MMM yyyy') : 'Rolling'}">14 Feb 2027</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(allOpportunities)}">
+                        No opportunities exist yet. <a th:href="@{/admin/opportunities}">Add an opportunity</a> first.
+                    </div>
+
+                    <div style="margin-top: 16px; display: flex; justify-content: flex-end;" th:if="${!#lists.isEmpty(allOpportunities)}">
+                        <button type="submit" class="btn btn-primary">Save Linked Opportunities</button>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js(v='3.2')}"></script>
+<script>
+    (function () {
+        'use strict';
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.js-checklist-filter').forEach(function (input) {
+                input.addEventListener('input', function () {
+                    var targetId = input.getAttribute('data-filter-target');
+                    var container = document.getElementById(targetId);
+                    if (!container) return;
+                    var q = (input.value || '').trim().toLowerCase();
+                    container.querySelectorAll('.js-filter-row').forEach(function (row) {
+                        var hay = row.getAttribute('data-search') || '';
+                        row.style.display = !q || hay.indexOf(q) !== -1 ? '' : 'none';
+                    });
+                });
+            });
+
+            document.querySelectorAll('.js-check-all').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var container = document.getElementById(btn.getAttribute('data-target'));
+                    if (!container) return;
+                    container.querySelectorAll('.js-filter-row').forEach(function (row) {
+                        if (row.style.display !== 'none') {
+                            var cb = row.querySelector('input[type="checkbox"]');
+                            if (cb) cb.checked = true;
+                        }
+                    });
+                });
+            });
+
+            document.querySelectorAll('.js-uncheck-all').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var container = document.getElementById(btn.getAttribute('data-target'));
+                    if (!container) return;
+                    container.querySelectorAll('.js-filter-row').forEach(function (row) {
+                        if (row.style.display !== 'none') {
+                            var cb = row.querySelector('input[type="checkbox"]');
+                            if (cb) cb.checked = false;
+                        }
+                    });
+                });
+            });
+        });
+    })();
+</script>
+</body>
+</html>

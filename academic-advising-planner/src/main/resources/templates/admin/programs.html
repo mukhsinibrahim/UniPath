@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Programs | EduPath Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/sidebar :: sidebar(${currentUser}, ${activePage})}"></div>
+    <div th:replace="~{fragments/sidebar :: backdrop}"></div>
+
+    <div class="main-wrapper">
+        <div th:replace="~{fragments/header :: header(${currentUser}, ${pageTitle})}"></div>
+
+        <main class="page-content">
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+
+            <!-- Pending Unlisted Program Requests Queue -->
+            <section class="card card-pending-accent"
+                     th:if="${!#lists.isEmpty(pendingRequests)}"
+                     aria-label="Pending Program Requests">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Pending Program Requests</h3>
+                        <p class="section-subtitle">
+                            Students who registered with an unlisted academic program are waiting for you to create it, map it to an existing program, or dismiss it.
+                        </p>
+                    </div>
+                    <span class="badge badge-gold" th:text="${#lists.size(pendingRequests) + ' Pending'}">1 Pending</span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Requested Program</th>
+                            <th>Level &amp; Department</th>
+                            <th>Submitted</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="req : ${pendingRequests}">
+                            <td>
+                                <div style="font-weight: 600;" th:text="${req.studentName}">Student Name</div>
+                                <div class="section-subtitle" th:text="${req.studentEmail}">student@atc.ac.tz</div>
+                            </td>
+                            <td>
+                                <strong th:text="${req.requestedName}">BSc in Data Science</strong>
+                            </td>
+                            <td>
+                                <div style="font-weight: 500;" th:text="${req.requestedLevel}">Bachelor Degree — UQF Level 8</div>
+                                <div class="section-subtitle"
+                                     th:text="${req.requestedDepartment != null and !req.requestedDepartment.isEmpty() ? req.requestedDepartment : 'Department not specified'}">Computer Science</div>
+                            </td>
+                            <td style="white-space: nowrap;"
+                                th:text="${req.createdAt != null ? #temporals.format(req.createdAt, 'dd MMM yyyy HH:mm') : '—'}">31 Dec 2026 10:00</td>
+                            <td>
+                                <div class="program-request-actions">
+                                    <button type="button"
+                                            class="btn btn-primary btn-sm js-create-from-request"
+                                            th:attr="data-request-id=${req.id},
+                                                     data-request-name=${req.requestedName},
+                                                     data-request-department=${req.requestedDepartment != null ? req.requestedDepartment : ''},
+                                                     data-request-level=${req.suggestedLevel != null ? req.suggestedLevel.name() : 'BACHELOR_DEGREE'}">
+                                        Create Program
+                                    </button>
+
+                                    <form th:action="@{/admin/programs/requests/{id}/map(id=${req.id})}"
+                                          method="post"
+                                          class="inline-assign-form">
+                                        <select name="programId" class="form-control form-control-sm" aria-label="Select existing active program" required>
+                                            <option value="">Map to existing...</option>
+                                            <option th:each="ap : ${activePrograms}"
+                                                    th:value="${ap.id}"
+                                                    th:text="${ap.code + ' — ' + ap.name}">BCS — BSc in Computer Science</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-teal btn-sm">Assign</button>
+                                    </form>
+
+                                    <button type="button"
+                                            class="btn btn-danger-soft btn-sm js-open-dismiss-modal"
+                                            th:attr="data-request-id=${req.id},
+                                                     data-request-name=${req.requestedName},
+                                                     data-student-name=${req.studentName}">
+                                        Dismiss
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Search & Filter Toolbar -->
+            <section class="toolbar" aria-label="Academic Programs Controls">
+                <form th:action="@{/admin/programs}" method="get" class="toolbar-search">
+                    <input type="search"
+                           name="q"
+                           class="form-control"
+                           th:value="${searchQuery}"
+                           placeholder="Search by code, program name, or department..."
+                           aria-label="Search academic programs">
+                    <select name="status" class="form-control" style="max-width: 150px;" aria-label="Filter by status">
+                        <option value="all" th:selected="${statusFilter == 'all'}">All Statuses</option>
+                        <option value="active" th:selected="${statusFilter == 'active'}">Active Only</option>
+                        <option value="archived" th:selected="${statusFilter == 'archived'}">Archived Only</option>
+                    </select>
+                    <button type="submit" class="btn btn-secondary">Filter</button>
+                    <a th:if="${(searchQuery != null and !searchQuery.isEmpty()) or statusFilter != 'all'}"
+                       th:href="@{/admin/programs}"
+                       class="btn btn-secondary">Clear</a>
+                </form>
+
+                <div class="toolbar-actions">
+                    <button type="button"
+                            class="btn btn-primary"
+                            id="openNewProgramModalBtn"
+                            data-modal-open="programModal">
+                        + Add Program
+                    </button>
+                </div>
+            </section>
+
+            <!-- Academic Programs Catalog Table -->
+            <section class="card">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Academic Programs Catalog</h3>
+                        <p class="section-subtitle">
+                            Manage degree &amp; diploma definitions, archive safely instead of deleting, and link curriculum records
+                        </p>
+                    </div>
+                    <span class="badge badge-role" th:text="${#lists.size(programs) + ' Programs'}">7 Programs</span>
+                </div>
+
+                <div class="table-responsive" th:if="${!#lists.isEmpty(programs)}">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Program Name &amp; Department</th>
+                            <th>Qualification Level</th>
+                            <th>Duration &amp; Credits</th>
+                            <th>Students</th>
+                            <th>Linked Curriculum</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="p : ${programs}">
+                            <td style="font-weight: 700; white-space: nowrap;" th:text="${p.code}">BCS</td>
+                            <td>
+                                <div style="font-weight: 600;" th:text="${p.name}">BSc in Computer Science</div>
+                                <div class="section-subtitle"
+                                     th:text="${p.department != null and !p.department.isEmpty() ? p.department : 'General'}">Computer Science</div>
+                            </td>
+                            <td th:text="${p.qualificationLevel}">Bachelor Degree — UQF Level 8</td>
+                            <td style="white-space: nowrap;">
+                                <div style="font-weight: 600;" th:text="${p.durationSemesters + ' Semesters'}">6 Semesters</div>
+                                <div class="section-subtitle" th:text="${p.requiredCredits + ' Credits'}">360 Credits</div>
+                            </td>
+                            <td>
+                                <span class="badge badge-role" th:text="${p.enrolledStudentCount}">1</span>
+                            </td>
+                            <td>
+                                <div class="pill-group">
+                                    <span class="pill pill-prereq" th:text="${p.courseCount + ' Courses'}">10 Courses</span>
+                                    <span class="pill pill-skill" th:text="${p.careerCount + ' Careers'}">3 Careers</span>
+                                    <span class="pill pill-neutral" th:text="${p.opportunityCount + ' Opps'}">3 Opps</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${p.active} ? ' badge-approved' : ' badge-draft'"
+                                      th:text="${p.active} ? 'Active' : 'Archived'">Active</span>
+                            </td>
+                            <td>
+                                <div class="table-actions" style="flex-wrap: wrap;">
+                                    <a th:href="@{/admin/programs/{id}(id=${p.id})}" class="btn btn-teal btn-sm">Manage Curriculum</a>
+                                    <a th:href="@{/admin/programs(editId=${p.id})}" class="btn btn-secondary btn-sm">Edit</a>
+                                    <form th:action="@{/admin/programs/{id}/toggle-active(id=${p.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit"
+                                                class="btn btn-secondary btn-sm"
+                                                th:text="${p.active} ? 'Archive' : 'Activate'">Archive</button>
+                                    </form>
+                                    <form th:action="@{/admin/programs/{id}/delete(id=${p.id})}"
+                                          method="post"
+                                          class="inline-form">
+                                        <button type="submit"
+                                                class="btn btn-danger-soft btn-sm"
+                                                onclick="return confirm('Delete this program? Deletion only succeeds if no students or curriculum records are linked.');">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(programs)}">
+                    No academic programs match your filter. Click <strong>+ Add Program</strong> to create one.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Add / Edit Academic Program Modal -->
+<div id="programModal"
+     class="modal-overlay"
+     th:classappend="${showProgramModal} ? ' is-open'"
+     th:attr="aria-hidden=${!showProgramModal}"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="programModalTitle">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 id="programModalTitle"
+                class="modal-title"
+                th:text="${editMode} ? 'Edit Academic Program' : 'Add Academic Program'">Add Academic Program</h3>
+            <button type="button" class="modal-close" data-modal-close="programModal" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="programModalForm"
+              class="modal-form"
+              th:action="${editMode} ? @{/admin/programs/{id}(id=${programForm.id})} : @{/admin/programs}"
+              th:object="${programForm}"
+              method="post">
+            <input type="hidden" id="resolveRequestId" th:field="*{resolveRequestId}">
+            <div class="modal-body">
+                <div id="resolveRequestBanner"
+                     class="status-banner-pending"
+                     th:style="${programForm.resolveRequestId != null} ? 'margin-bottom: 14px;' : 'display: none; margin-bottom: 14px;'">
+                    <div>
+                        <div class="feedback-banner-title">Resolving Student Program Request</div>
+                        <div class="feedback-banner-text">
+                            Saving this program will automatically assign the requesting student (and any matching pending requests) and notify them.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="programCode" class="form-label">Program Code</label>
+                        <input id="programCode" type="text" th:field="*{code}" class="form-control" placeholder="e.g. BSC-DS" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('code')}" th:errors="*{code}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="programDept" class="form-label">Department</label>
+                        <input id="programDept" type="text" th:field="*{department}" class="form-control" placeholder="e.g. Computer Science">
+                        <span class="field-error" th:if="${#fields.hasErrors('department')}" th:errors="*{department}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="programName" class="form-label">Program Name</label>
+                        <input id="programName" type="text" th:field="*{name}" class="form-control" placeholder="e.g. BSc in Data Science" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="programLevel" class="form-label">Qualification Level (UQF / NTA)</label>
+                        <select id="programLevel" th:field="*{level}" class="form-control" required>
+                            <option th:each="lvl : ${academicLevels}"
+                                    th:value="${lvl}"
+                                    th:attr="data-default-credits=${lvl.defaultRequiredCredits}"
+                                    th:text="${lvl.displayLabel}">Bachelor Degree — UQF Level 8</option>
+                        </select>
+                        <span class="field-error" th:if="${#fields.hasErrors('level')}" th:errors="*{level}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="programDuration" class="form-label">Duration (Semesters)</label>
+                        <input id="programDuration" type="number" min="1" max="12" th:field="*{durationSemesters}" class="form-control" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('durationSemesters')}" th:errors="*{durationSemesters}"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="programCredits" class="form-label">Total Credits Required</label>
+                        <input id="programCredits" type="number" min="30" max="1000" th:field="*{requiredCredits}" class="form-control" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('requiredCredits')}" th:errors="*{requiredCredits}"></span>
+                    </div>
+
+                    <div class="form-group form-group-full">
+                        <label for="programDescription" class="form-label">Description (Optional)</label>
+                        <textarea id="programDescription" th:field="*{description}" class="form-control" placeholder="Short overview of program scope and graduate outcomes..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <a th:if="${editMode}" th:href="@{/admin/programs}" class="btn btn-secondary">Cancel</a>
+                <button th:unless="${editMode}" type="button" class="btn btn-secondary" data-modal-close="programModal">Cancel</button>
+                <button type="submit" class="btn btn-primary" th:text="${editMode} ? 'Save Changes' : 'Save Program'">Save Program</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Dismiss Program Request Modal -->
+<div id="dismissRequestModal"
+     class="modal-overlay"
+     aria-hidden="true"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="dismissRequestModalTitle">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 id="dismissRequestModalTitle" class="modal-title">Dismiss Program Request</h3>
+            <button type="button" class="modal-close" data-modal-close="dismissRequestModal" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="dismissRequestForm" class="modal-form" method="post" action="#">
+            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="modal-body">
+                <p id="dismissRequestSummary" class="section-subtitle" style="margin-bottom: 12px;">
+                    Optionally provide a short note explaining why this request was dismissed. The student will be notified to choose an active program from their Profile.
+                </p>
+                <div class="form-group">
+                    <label for="dismissAdminNote" class="form-label">Admin Note (Optional)</label>
+                    <textarea id="dismissAdminNote"
+                              name="adminNote"
+                              class="form-control"
+                              maxlength="500"
+                              placeholder="e.g. Please select our existing BCS program or contact the Registrar for program verification."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-modal-close="dismissRequestModal">Cancel</button>
+                <button type="submit" class="btn btn-danger-soft">Confirm Dismiss</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/app.js(v='3.2')}"></script>
+<script>
+    (function () {
+        'use strict';
+        document.addEventListener('DOMContentLoaded', function () {
+            var levelSelect = document.getElementById('programLevel');
+            var durationInput = document.getElementById('programDuration');
+            var creditsInput = document.getElementById('programCredits');
+            var codeInput = document.getElementById('programCode');
+            var nameInput = document.getElementById('programName');
+            var deptInput = document.getElementById('programDept');
+            var resolveIdInput = document.getElementById('resolveRequestId');
+            var resolveBanner = document.getElementById('resolveRequestBanner');
+            var programModal = document.getElementById('programModal');
+            var modalTitle = document.getElementById('programModalTitle');
+            var programForm = document.getElementById('programModalForm');
+
+            function defaultsForLevel(levelValue) {
+                if (levelValue === 'CERTIFICATE' || levelValue === 'ORDINARY_DIPLOMA' || levelValue === 'MASTERS_DEGREE') {
+                    return 4;
+                }
+                if (levelValue === 'POSTGRADUATE_DIPLOMA') {
+                    return 2;
+                }
+                return 6;
+            }
+
+            if (levelSelect) {
+                levelSelect.addEventListener('change', function () {
+                    var selectedOption = levelSelect.options[levelSelect.selectedIndex];
+                    var defaultCredits = selectedOption ? selectedOption.getAttribute('data-default-credits') : null;
+                    if (creditsInput && defaultCredits) {
+                        creditsInput.value = defaultCredits;
+                    }
+                    if (durationInput) {
+                        durationInput.value = defaultsForLevel(levelSelect.value);
+                    }
+                });
+            }
+
+            var newBtn = document.getElementById('openNewProgramModalBtn');
+            if (newBtn) {
+                newBtn.addEventListener('click', function () {
+                    if (resolveIdInput) resolveIdInput.value = '';
+                    if (resolveBanner) resolveBanner.style.display = 'none';
+                    if (modalTitle) modalTitle.textContent = 'Add Academic Program';
+                    if (programForm && programForm.getAttribute('action').match(/\/admin\/programs\/\d+$/)) {
+                        programForm.setAttribute('action', '/admin/programs');
+                    }
+                });
+            }
+
+            document.querySelectorAll('.js-create-from-request').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var reqId = btn.getAttribute('data-request-id') || '';
+                    var reqName = btn.getAttribute('data-request-name') || '';
+                    var reqDept = btn.getAttribute('data-request-department') || '';
+                    var reqLevel = btn.getAttribute('data-request-level') || 'BACHELOR_DEGREE';
+
+                    if (resolveIdInput) resolveIdInput.value = reqId;
+                    if (nameInput) nameInput.value = reqName;
+                    if (deptInput) deptInput.value = reqDept;
+                    if (codeInput) codeInput.value = '';
+                    if (levelSelect) {
+                        levelSelect.value = reqLevel;
+                        var opt = levelSelect.options[levelSelect.selectedIndex];
+                        var defaultCredits = opt ? opt.getAttribute('data-default-credits') : null;
+                        if (creditsInput && defaultCredits) creditsInput.value = defaultCredits;
+                        if (durationInput) durationInput.value = defaultsForLevel(reqLevel);
+                    }
+                    if (resolveBanner) resolveBanner.style.display = 'flex';
+                    if (modalTitle) modalTitle.textContent = 'Create Requested Program';
+                    if (programForm) programForm.setAttribute('action', '/admin/programs');
+                    if (programModal) {
+                        programModal.classList.add('is-open');
+                        programModal.setAttribute('aria-hidden', 'false');
+                    }
+                });
+            });
+
+            var dismissModal = document.getElementById('dismissRequestModal');
+            var dismissForm = document.getElementById('dismissRequestForm');
+            var dismissSummary = document.getElementById('dismissRequestSummary');
+            var dismissNote = document.getElementById('dismissAdminNote');
+
+            document.querySelectorAll('.js-open-dismiss-modal').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var reqId = btn.getAttribute('data-request-id');
+                    var reqName = btn.getAttribute('data-request-name') || '';
+                    var studentName = btn.getAttribute('data-student-name') || 'this student';
+                    if (dismissForm && reqId) {
+                        dismissForm.setAttribute('action', '/admin/programs/requests/' + reqId + '/dismiss');
+                    }
+                    if (dismissSummary) {
+                        dismissSummary.textContent = "Dismiss '" + reqName + "' requested by " + studentName + ". The student will receive an in-app notification directing them to choose an active program on their Profile page.";
+                    }
+                    if (dismissNote) dismissNote.value = '';
+                    if (dismissModal) {
+                        dismissModal.classList.add('is-open');
+                        dismissModal.setAttribute('aria-hidden', 'false');
+                    }
+                });
+            });
+        });
+    })();
+</script>
+</body>
+</html>

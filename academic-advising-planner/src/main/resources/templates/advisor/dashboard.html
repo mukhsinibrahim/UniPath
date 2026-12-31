@@ -114,7 +114,7 @@
                                     (<span th:text="${stu.registrationNumber}">CS-2026-001</span>)
                                 </div>
                                 <div class="placeholder-item-sub">
-                                    <span th:text="${stu.program}">BSc Computer Science</span> &bull;
+                                    <span th:text="${stu.program != null ? stu.program : 'Program Pending Review'}">BSc Computer Science</span> &bull;
                                     <span th:text="${stu.targetCareerTitle}">Backend Software Engineer</span>
                                 </div>
                             </div>

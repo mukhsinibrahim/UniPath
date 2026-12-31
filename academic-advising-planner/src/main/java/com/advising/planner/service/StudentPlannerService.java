@@ -13,6 +13,8 @@ import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.Course;
 import com.advising.planner.model.PlanCourseStatus;
 import com.advising.planner.model.PlanReviewHistory;
+import com.advising.planner.model.ProgramRequest;
+import com.advising.planner.model.ProgramRequestStatus;
 import com.advising.planner.model.Skill;
 import com.advising.planner.model.StudentCoursePlan;
 import com.advising.planner.model.User;
@@ -20,6 +22,7 @@ import com.advising.planner.repository.AcademicProgramRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.PlanReviewHistoryRepository;
+import com.advising.planner.repository.ProgramRequestRepository;
 import com.advising.planner.repository.StudentCoursePlanRepository;
 import com.advising.planner.repository.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -51,6 +54,7 @@ public class StudentPlannerService {
 
     private final UserRepository userRepository;
     private final AcademicProgramRepository academicProgramRepository;
+    private final ProgramRequestRepository programRequestRepository;
     private final CourseRepository courseRepository;
     private final CareerPathRepository careerPathRepository;
     private final StudentCoursePlanRepository studentCoursePlanRepository;
@@ -61,6 +65,7 @@ public class StudentPlannerService {
     public StudentPlannerService(
             UserRepository userRepository,
             AcademicProgramRepository academicProgramRepository,
+            ProgramRequestRepository programRequestRepository,
             CourseRepository courseRepository,
             CareerPathRepository careerPathRepository,
             StudentCoursePlanRepository studentCoursePlanRepository,
@@ -69,6 +74,7 @@ public class StudentPlannerService {
             ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.academicProgramRepository = academicProgramRepository;
+        this.programRequestRepository = programRequestRepository;
         this.courseRepository = courseRepository;
         this.careerPathRepository = careerPathRepository;
         this.studentCoursePlanRepository = studentCoursePlanRepository;
@@ -145,6 +151,59 @@ public class StudentPlannerService {
                         || c.getCategory().equalsIgnoreCase(category.trim()))
                 .map(this::toCourseDto)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AcademicProgram> getActivePrograms() {
+        return academicProgramRepository.findByActiveTrueOrderByNameAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasProgramCourses() {
+        AcademicProgram program = degreeAuditService.resolveCurrentStudent().getAcademicProgram();
+        return program != null && !program.getCourses().isEmpty();
+    }
+
+    @Transactional(readOnly = true)
+    public ProgramRequest getLatestProgramRequestForCurrentStudent() {
+        User student = degreeAuditService.resolveCurrentStudent();
+        return programRequestRepository.findFirstByRequestedByOrderByCreatedAtDesc(student).orElse(null);
+    }
+
+    /**
+     * Allows a student (e.g., after a pending or dismissed program request) to select an active program.
+     */
+    public AcademicProgram selectActiveProgram(Long programId) {
+        User student = degreeAuditService.resolveCurrentStudent();
+        if (programId == null) {
+            throw new IllegalArgumentException("Please select an active academic program.");
+        }
+        AcademicProgram program = academicProgramRepository.findById(programId)
+                .orElseThrow(() -> new IllegalArgumentException("Academic program not found."));
+        if (!program.isActive()) {
+            throw new IllegalArgumentException("Selected academic program is archived. Please choose an active program.");
+        }
+
+        student.setAcademicProgram(program);
+        student.setProgram(program.getName());
+        student.setAcademicLevel(program.getLevel());
+        if (program.getRequiredCredits() != null) {
+            student.setRequiredCredits(program.getRequiredCredits());
+        }
+        userRepository.save(student);
+
+        List<ProgramRequest> pending = programRequestRepository.findByRequestedByAndStatus(
+                student, ProgramRequestStatus.PENDING);
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        for (ProgramRequest req : pending) {
+            req.setStatus(ProgramRequestStatus.MAPPED);
+            req.setResolvedProgram(program);
+            req.setResolvedAt(now);
+            req.setAdminNote("Student selected active program from Profile.");
+            programRequestRepository.save(req);
+        }
+
+        return program;
     }
 
     @Transactional(readOnly = true)
@@ -409,7 +468,7 @@ public class StudentPlannerService {
                 student.getFullName(),
                 student.getEmail(),
                 student.getRegistrationNumber(),
-                student.getProgram(),
+                student.getProgram() != null ? student.getProgram() : "Unassigned Program",
                 plans.size(),
                 career != null ? career.getTitle() : "Not Selected",
                 career != null ? career.getDemandLevel() : null,

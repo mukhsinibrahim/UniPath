@@ -19,6 +19,9 @@ public class StudentDashboardDTO {
     private String academicProgramCode;
     private String academicProgramName;
     private String academicLevelLabel;
+    private boolean hasPendingProgramRequest;
+    private String pendingProgramRequestName;
+    private String pendingProgramRequestLevel;
     private int earnedCredits;
     private int inProgressCredits;
     private int plannedCredits;
@@ -115,6 +118,30 @@ public class StudentDashboardDTO {
 
     public void setAcademicLevelLabel(String academicLevelLabel) {
         this.academicLevelLabel = academicLevelLabel;
+    }
+
+    public boolean isHasPendingProgramRequest() {
+        return hasPendingProgramRequest;
+    }
+
+    public void setHasPendingProgramRequest(boolean hasPendingProgramRequest) {
+        this.hasPendingProgramRequest = hasPendingProgramRequest;
+    }
+
+    public String getPendingProgramRequestName() {
+        return pendingProgramRequestName;
+    }
+
+    public void setPendingProgramRequestName(String pendingProgramRequestName) {
+        this.pendingProgramRequestName = pendingProgramRequestName;
+    }
+
+    public String getPendingProgramRequestLevel() {
+        return pendingProgramRequestLevel;
+    }
+
+    public void setPendingProgramRequestLevel(String pendingProgramRequestLevel) {
+        this.pendingProgramRequestLevel = pendingProgramRequestLevel;
     }
 
     public int getEarnedCredits() {

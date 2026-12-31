@@ -62,6 +62,12 @@ public class StudentCareerService {
 
         Long targetCareerId = student.getTargetCareer() != null ? student.getTargetCareer().getId() : null;
         AcademicProgram program = student.getAcademicProgram();
+        Set<Long> programCareerIds = (program != null && program.getCareerPaths() != null)
+                ? program.getCareerPaths().stream()
+                        .map(CareerPath::getId)
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toSet())
+                : Set.of();
 
         List<CareerPath> baseCareers;
         if (!showAll && program != null && !program.getCareerPaths().isEmpty()) {
@@ -77,8 +83,9 @@ public class StudentCareerService {
         }
 
         return baseCareers.stream()
-                .map(career -> toExplorerDto(career, plans, plannedCourseIds, targetCareerId))
+                .map(career -> toExplorerDto(career, plans, plannedCourseIds, targetCareerId, programCareerIds))
                 .sorted(Comparator.comparing(CareerExplorerDTO::isTargetCareer).reversed()
+                        .thenComparing(CareerExplorerDTO::isProgramAligned).reversed()
                         .thenComparingInt(CareerExplorerDTO::getReadinessPercent).reversed()
                         .thenComparing(CareerExplorerDTO::getTitle))
                 .toList();
@@ -93,7 +100,8 @@ public class StudentCareerService {
             CareerPath career,
             List<StudentCoursePlan> plans,
             Set<Long> plannedCourseIds,
-            Long targetCareerId) {
+            Long targetCareerId,
+            Set<Long> programCareerIds) {
 
         DegreeAuditService.CareerReadinessBreakdown breakdown =
                 DegreeAuditService.computeCareerReadiness(career, plans);
@@ -116,6 +124,7 @@ public class StudentCareerService {
         dto.setAverageSalaryRange(career.getAverageSalaryRange());
         dto.setDemandLevel(career.getDemandLevel());
         dto.setTargetCareer(targetCareerId != null && targetCareerId.equals(career.getId()));
+        dto.setProgramAligned(career.getId() != null && programCareerIds.contains(career.getId()));
         dto.setReadinessPercent(breakdown.weightedReadinessPercent());
         dto.setProjectedReadinessPercent(breakdown.projectedReadinessPercent());
         dto.setAcquiredSkills(breakdown.acquiredSkills());

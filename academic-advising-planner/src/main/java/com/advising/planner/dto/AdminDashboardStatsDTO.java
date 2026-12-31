@@ -12,6 +12,8 @@ public class AdminDashboardStatsDTO {
     private long totalOpportunities;
     private long totalSkills;
     private long totalUsers;
+    private long activePrograms;
+    private long pendingProgramRequests;
 
     public AdminDashboardStatsDTO() {
     }
@@ -87,5 +89,21 @@ public class AdminDashboardStatsDTO {
 
     public void setTotalUsers(long totalUsers) {
         this.totalUsers = totalUsers;
+    }
+
+    public long getActivePrograms() {
+        return activePrograms;
+    }
+
+    public void setActivePrograms(long activePrograms) {
+        this.activePrograms = activePrograms;
+    }
+
+    public long getPendingProgramRequests() {
+        return pendingProgramRequests;
+    }
+
+    public void setPendingProgramRequests(long pendingProgramRequests) {
+        this.pendingProgramRequests = pendingProgramRequests;
     }
 }

@@ -15,11 +15,31 @@ public interface AcademicProgramRepository extends JpaRepository<AcademicProgram
 
     Optional<AcademicProgram> findByNameIgnoreCase(String name);
 
+    Optional<AcademicProgram> findByCodeIgnoreCaseAndActiveTrue(String code);
+
+    Optional<AcademicProgram> findByNameIgnoreCaseAndActiveTrue(String name);
+
+    boolean existsByCodeIgnoreCase(String code);
+
+    boolean existsByCodeIgnoreCaseAndIdNot(String code, Long id);
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+
     List<AcademicProgram> findAllByOrderByNameAsc();
+
+    List<AcademicProgram> findByActiveTrueOrderByNameAsc();
+
+    List<AcademicProgram> findByActiveFalseOrderByNameAsc();
+
+    long countByActiveTrue();
 
     List<AcademicProgram> findByLevelOrderByNameAsc(AcademicLevel level);
 
     List<AcademicProgram> findByCourses_Id(Long courseId);
 
     List<AcademicProgram> findByCareerPaths_Id(Long careerPathId);
+
+    List<AcademicProgram> findByOpportunities_Id(Long opportunityId);
 }

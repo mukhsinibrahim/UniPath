@@ -5484,6 +5484,257 @@ html[data-theme="dark"] .sidebar-floating-tooltip {
     opacity: 0.30;
 }
 
+/* ==========================================================================
+   Academic Program Management & Hybrid Registration Combobox
+   ========================================================================== */
+
+.program-request-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.program-combobox {
+    position: relative;
+}
+
+.program-combobox-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.program-search-icon {
+    position: absolute;
+    left: 12px;
+    color: var(--color-text-subtle);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.program-combobox-input {
+    padding-left: 36px;
+    padding-right: 62px;
+}
+
+.program-selected-badge {
+    position: absolute;
+    right: 34px;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-full);
+    background: var(--teal-100);
+    color: #0d7a7e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.program-clear-btn {
+    position: absolute;
+    right: 8px;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--color-text-subtle);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.program-clear-btn:hover {
+    background: rgba(100, 116, 139, 0.14);
+    color: var(--color-text-main);
+}
+
+.program-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 50;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    max-height: 290px;
+    display: flex;
+    flex-direction: column;
+}
+
+#programDropdownItems {
+    overflow-y: auto;
+    max-height: 232px;
+}
+
+.program-option {
+    width: 100%;
+    text-align: left;
+    border: none;
+    border-bottom: 1px solid var(--color-border);
+    background: transparent;
+    padding: 10px 14px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--color-text-main);
+    transition: background-color var(--transition-fast);
+}
+
+.program-option:last-child {
+    border-bottom: none;
+}
+
+.program-option:hover,
+.program-option.is-focused {
+    background: var(--ocean-50);
+}
+
+.program-option-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.program-option-code {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--ocean-50);
+    color: var(--ocean-700);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.program-option-meta {
+    font-size: 11.5px;
+    color: var(--color-text-subtle);
+}
+
+.program-empty-msg {
+    padding: 12px 14px;
+    font-size: 12.5px;
+    color: var(--color-text-muted);
+    text-align: center;
+    background: var(--color-bg);
+}
+
+.program-dropdown-fallback {
+    width: 100%;
+    border: none;
+    border-top: 1px solid var(--color-border);
+    background: var(--gold-100);
+    color: #7c5200;
+    padding: 10px 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    text-align: left;
+    transition: background-color var(--transition-fast);
+}
+
+.program-dropdown-fallback:hover {
+    background: #fef0b3;
+}
+
+.program-dropdown-fallback.is-highlighted {
+    background: #fde68a;
+    color: #5c3b00;
+    font-weight: 600;
+}
+
+.unlisted-program-panel {
+    margin-top: 4px;
+    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 210, 63, 0.55);
+    border-left: 4px solid var(--gold-400);
+    background: var(--gold-100);
+}
+
+.unlisted-program-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.pill-neutral {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+[data-theme="dark"] .program-dropdown {
+    background: var(--surface-elevated);
+    border-color: rgba(148, 163, 184, 0.25);
+}
+
+[data-theme="dark"] .program-option {
+    color: var(--text-primary);
+    border-bottom-color: rgba(148, 163, 184, 0.14);
+}
+
+[data-theme="dark"] .program-option:hover,
+[data-theme="dark"] .program-option.is-focused {
+    background: rgba(43, 139, 224, 0.18);
+}
+
+[data-theme="dark"] .program-option-code {
+    background: rgba(43, 139, 224, 0.22);
+    color: #93c5fd;
+}
+
+[data-theme="dark"] .program-selected-badge {
+    background: rgba(45, 212, 191, 0.2);
+    color: #5eead4;
+}
+
+[data-theme="dark"] .program-empty-msg {
+    background: rgba(15, 23, 42, 0.55);
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] .program-dropdown-fallback {
+    background: rgba(255, 210, 63, 0.12);
+    border-top-color: rgba(255, 210, 63, 0.3);
+    color: #fde68a;
+}
+
+[data-theme="dark"] .program-dropdown-fallback:hover,
+[data-theme="dark"] .program-dropdown-fallback.is-highlighted {
+    background: rgba(255, 210, 63, 0.22);
+    color: #fef08a;
+}
+
+[data-theme="dark"] .unlisted-program-panel {
+    background: rgba(255, 210, 63, 0.08);
+    border-color: rgba(255, 210, 63, 0.32);
+    border-left-color: #ffd23f;
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] .pill-neutral {
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+    border-color: rgba(148, 163, 184, 0.28);
+}
+
 /* Reduced motion for v3 rail, tooltip & theme toggle */
 @media (prefers-reduced-motion: reduce) {
     .sidebar,

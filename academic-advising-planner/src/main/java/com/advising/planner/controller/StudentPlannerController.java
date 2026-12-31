@@ -107,7 +107,7 @@ public class StudentPlannerController {
         model.addAttribute("selectedCategory", category != null && !category.isBlank() ? category : "ALL");
         model.addAttribute("showAll", showAll);
         model.addAttribute("currentScope", showAll ? "all" : "program");
-        model.addAttribute("programScoped", !showAll && dashboard.getAcademicProgramName() != null);
+        model.addAttribute("programScoped", !showAll && studentPlannerService.hasProgramCourses());
         model.addAttribute("planStatuses", PlanCourseStatus.values());
         model.addAttribute("reviewHistory", studentPlannerService.getPlanReviewHistory());
         model.addAttribute("pageTitle", "Degree & Course Planner");

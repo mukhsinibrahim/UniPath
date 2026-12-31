@@ -12,6 +12,7 @@ import com.advising.planner.model.CareerPath;
 import com.advising.planner.model.ContactType;
 import com.advising.planner.model.Course;
 import com.advising.planner.model.PlanCourseStatus;
+import com.advising.planner.model.ProgramRequestStatus;
 import com.advising.planner.model.Role;
 import com.advising.planner.model.Skill;
 import com.advising.planner.model.StudentContactMethod;
@@ -20,6 +21,7 @@ import com.advising.planner.model.User;
 import com.advising.planner.repository.AdvisorProfileRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
+import com.advising.planner.repository.ProgramRequestRepository;
 import com.advising.planner.repository.StudentContactMethodRepository;
 import com.advising.planner.repository.StudentCoursePlanRepository;
 import com.advising.planner.repository.UserRepository;
@@ -66,6 +68,7 @@ public class DegreeAuditService {
     private final StudentContactMethodRepository studentContactMethodRepository;
     private final CourseRepository courseRepository;
     private final CareerPathRepository careerPathRepository;
+    private final ProgramRequestRepository programRequestRepository;
 
     public DegreeAuditService(
             UserRepository userRepository,
@@ -73,13 +76,15 @@ public class DegreeAuditService {
             StudentCoursePlanRepository studentCoursePlanRepository,
             StudentContactMethodRepository studentContactMethodRepository,
             CourseRepository courseRepository,
-            CareerPathRepository careerPathRepository) {
+            CareerPathRepository careerPathRepository,
+            ProgramRequestRepository programRequestRepository) {
         this.userRepository = userRepository;
         this.advisorProfileRepository = advisorProfileRepository;
         this.studentCoursePlanRepository = studentCoursePlanRepository;
         this.studentContactMethodRepository = studentContactMethodRepository;
         this.courseRepository = courseRepository;
         this.careerPathRepository = careerPathRepository;
+        this.programRequestRepository = programRequestRepository;
     }
 
     public record CareerReadinessBreakdown(
@@ -633,6 +638,14 @@ public class DegreeAuditService {
             if (student.getAcademicProgram().getLevel() != null) {
                 dto.setAcademicLevelLabel(student.getAcademicProgram().getLevel().getDisplayLabel());
             }
+        } else {
+            programRequestRepository
+                    .findFirstByRequestedByAndStatusOrderByCreatedAtDesc(student, ProgramRequestStatus.PENDING)
+                    .ifPresent(req -> {
+                        dto.setHasPendingProgramRequest(true);
+                        dto.setPendingProgramRequestName(req.getRequestedName());
+                        dto.setPendingProgramRequestLevel(req.getRequestedLevel());
+                    });
         }
         if (student.getAcademicLevel() != null) {
             dto.setAcademicLevelLabel(student.getAcademicLevel().getDisplayLabel());

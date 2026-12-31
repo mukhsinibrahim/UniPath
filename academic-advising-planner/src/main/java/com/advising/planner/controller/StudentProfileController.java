@@ -170,6 +170,20 @@ public class StudentProfileController {
         return "redirect:/student/profile";
     }
 
+    @PostMapping("/program")
+    public String updateProgram(
+            @RequestParam(value = "programId", required = false) Long programId,
+            RedirectAttributes redirectAttributes) {
+        try {
+            var selected = studentPlannerService.selectActiveProgram(programId);
+            redirectAttributes.addFlashAttribute("programSuccessMessage",
+                    "Academic program updated to " + selected.getCode() + " — " + selected.getName() + ".");
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("programErrorMessage", ex.getMessage());
+        }
+        return "redirect:/student/profile#program";
+    }
+
     private void populateProfileModel(Model model) {
         StudentDashboardDTO dashboard = degreeAuditService.getStudentDashboard();
         model.addAttribute("currentUser", dashboard.getCurrentUser());
@@ -177,6 +191,8 @@ public class StudentProfileController {
         model.addAttribute("transcriptCourses", studentPlannerService.getTranscriptCourses());
         model.addAttribute("contacts", studentContactService.getContactMethods());
         model.addAttribute("contactTypes", ContactType.values());
+        model.addAttribute("activePrograms", studentPlannerService.getActivePrograms());
+        model.addAttribute("latestProgramRequest", studentPlannerService.getLatestProgramRequestForCurrentStudent());
         model.addAttribute("pageTitle", "Academic Profile & Preferences");
         model.addAttribute("activePage", "profile");
     }
