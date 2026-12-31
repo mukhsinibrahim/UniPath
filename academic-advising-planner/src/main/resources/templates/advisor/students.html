@@ -7,7 +7,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
 </head>
 <body>
 <div class="app-shell">
@@ -68,7 +88,7 @@
                             <td th:text="${stu.targetCareerTitle}">Backend Software Engineer</td>
                             <td>
                                 <span class="badge"
-                                      th:classappend="${stu.planStatus.name() == 'APPROVED'} ? ' badge-approved' : (${stu.planStatus.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                                      th:classappend="${stu.planStatus.name() == 'APPROVED'} ? ' badge-approved' : (${stu.planStatus.name() == 'NEEDS_REVISION'} ? ' badge-error' : (${stu.planStatus.name() == 'PENDING_APPROVAL'} ? ' badge-gold' : ' badge-draft'))"
                                       th:text="${stu.planStatusLabel}">Draft</span>
                             </td>
                             <td>
@@ -106,7 +126,7 @@
      aria-modal="true"
      th:attr="aria-labelledby=${'reviewModalTitle-' + stu.studentId}">
     <div class="modal-dialog modal-dialog-lg">
-        <div class="modal-header">
+        <div class="modal-header modal-header-accent">
             <div>
                 <h3 th:id="${'reviewModalTitle-' + stu.studentId}" class="modal-title">
                     <span th:text="${stu.fullName}">Alex Rivera</span>
@@ -145,7 +165,7 @@
                                  th:text="${!#strings.isEmpty(stu.careerSalaryRange) ? stu.careerSalaryRange : 'Competitive Market Range'}">$75,000 - $115,000 / yr</div>
                         </div>
                         <span class="badge"
-                              th:classappend="${stu.careerDemandLevel == 'High'} ? ' badge-approved' : ' badge-career'"
+                              th:classappend="${stu.careerDemandLevel == 'High'} ? ' badge-gold' : ' badge-career'"
                               th:text="${(stu.careerDemandLevel ?: 'Standard') + ' Demand'}">High Demand</span>
                     </div>
 
@@ -225,7 +245,9 @@
                         <div class="slot-card" th:each="entry : ${stu.semesterMap}">
                             <div class="slot-card-time" th:text="${'Semester ' + entry.key}">Semester 1</div>
                             <div class="semester-course-list">
-                                <div class="semester-course-item" th:each="pc : ${entry.value}">
+                                <div class="semester-course-item"
+                                     th:each="pc : ${entry.value}"
+                                     th:attr="data-course-status=${pc.status.name()}">
                                     <div class="semester-course-info">
                                         <div class="semester-course-top">
                                             <strong class="course-code-tip"
@@ -246,7 +268,7 @@
                                     </div>
                                     <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                         <span class="badge"
-                                              th:classappend="${pc.status.name() == 'COMPLETED'} ? ' badge-approved' : (${pc.status.name() == 'IN_PROGRESS'} ? ' badge-role' : ' badge-pending')"
+                                              th:classappend="${pc.status.name() == 'COMPLETED'} ? ' badge-approved' : (${pc.status.name() == 'IN_PROGRESS'} ? ' badge-ocean' : ' badge-draft')"
                                               th:text="${pc.statusLabel + (pc.grade != null ? ' (' + pc.grade + ')' : '')}">Completed (A)</span>
                                         <span class="badge badge-approved"
                                               th:if="${pc.status.name() == 'COMPLETED' and pc.gradeVerified}">Verified</span>
@@ -304,12 +326,12 @@
                 <button type="submit"
                         name="decision"
                         value="APPROVED"
-                        class="btn btn-primary">Approve Plan</button>
+                        class="btn btn-navy">Approve Plan</button>
             </div>
         </form>
     </div>
 </div>
 
-<script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/app.js(v='3.2')}"></script>
 </body>
 </html>

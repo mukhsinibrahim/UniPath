@@ -7,7 +7,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
 </head>
 <body>
 <div class="app-shell">
@@ -25,19 +45,14 @@
                         Welcome back, <span th:text="${currentUser.fullName}">Alex Rivera</span>
                     </h2>
                     <div class="welcome-meta">
-                        <span>Reg No: <strong th:text="${currentUser.registrationNumber != null ? currentUser.registrationNumber : 'Pending'}">CS-2026-001</strong></span>
-                        <span class="meta-divider">&bull;</span>
-                        <span th:text="${currentUser.program != null ? currentUser.program : 'BSc in Computer Science'}">BSc in Computer Science</span>
-                        <th:block th:if="${dashboard?.academicLevelLabel != null}">
-                            <span class="meta-divider">&bull;</span>
-                            <span th:text="${dashboard.academicLevelLabel}">Bachelor Degree — UQF Level 8</span>
-                        </th:block>
-                        <span class="meta-divider">&bull;</span>
-                        <span th:text="${currentUser.currentYear != null ? 'Year ' + currentUser.currentYear : 'Year 1'}">Year 2</span>
+                        <span class="meta-pill">Reg No: <strong th:text="${currentUser.registrationNumber != null ? currentUser.registrationNumber : 'Pending'}">CS-2026-001</strong></span>
+                        <span class="meta-pill" th:text="${currentUser.program != null ? currentUser.program : 'BSc in Computer Science'}">BSc in Computer Science</span>
+                        <span class="meta-pill" th:if="${dashboard?.academicLevelLabel != null}" th:text="${dashboard.academicLevelLabel}">Bachelor Degree — UQF Level 8</span>
+                        <span class="meta-pill" th:text="${currentUser.currentYear != null ? 'Year ' + currentUser.currentYear : 'Year 1'}">Year 2</span>
                     </div>
                 </div>
                 <span class="badge"
-                      th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                      th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : (${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'} ? ' badge-gold' : ' badge-draft'))"
                       th:text="${'Plan: ' + (dashboard?.planStatusLabel ?: 'Draft')}">Plan: Draft</span>
             </section>
 
@@ -140,11 +155,11 @@
             <!-- 4 Live KPI Cards -->
             <section class="kpi-grid" aria-label="Academic Summary Metrics">
                 <!-- KPI 1: Cumulative GPA -->
-                <article class="card kpi-card">
+                <article class="card kpi-card kpi-accent-gold">
                     <div class="kpi-header">
                         <span class="kpi-label">Cumulative GPA</span>
                         <span class="badge"
-                              th:classappend="${dashboard.cumulativeGpa >= 3.5} ? ' badge-approved' : (${dashboard.gradedCredits == 0} ? ' badge-role' : ' badge-pending')"
+                              th:classappend="${dashboard.degreeClassification == 'First Class'} ? ' badge-first-class' : (${dashboard.cumulativeGpa >= 3.5} ? ' badge-approved' : (${dashboard.gradedCredits == 0} ? ' badge-role' : ' badge-pending'))"
                               th:text="${dashboard.degreeClassification != null ? dashboard.degreeClassification : dashboard.academicStanding}">First Class</span>
                     </div>
                     <div class="kpi-value">
@@ -158,7 +173,7 @@
                 </article>
 
                 <!-- KPI 2: Credits Earned & Progress Ring -->
-                <article class="card kpi-card">
+                <article class="card kpi-card kpi-accent-ocean">
                     <div class="kpi-header">
                         <span class="kpi-label">Credits Earned</span>
                         <span class="badge badge-role" th:text="${dashboard.degreeProgressPercent + '% Complete'}">5% Complete</span>
@@ -190,7 +205,7 @@
                 </article>
 
                 <!-- KPI 3: Target Career & Skill Match -->
-                <article class="card kpi-card">
+                <article class="card kpi-card kpi-accent-teal">
                     <div class="kpi-header">
                         <span class="kpi-label">Target Career</span>
                         <span class="badge badge-career" th:text="${dashboard.skillMatchPercentage + '% Match'}">63% Match</span>
@@ -204,11 +219,11 @@
                 </article>
 
                 <!-- KPI 4: Advising Status -->
-                <article class="card kpi-card">
+                <article class="card kpi-card kpi-accent-navy">
                     <div class="kpi-header">
                         <span class="kpi-label">Advising Status</span>
                         <span class="badge"
-                              th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : ' badge-pending')"
+                              th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : (${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'} ? ' badge-gold' : ' badge-draft'))"
                               th:text="${dashboard?.planStatusLabel ?: 'Draft'}">Draft</span>
                     </div>
                     <div class="kpi-value-sm">
@@ -357,7 +372,7 @@
 <div th:replace="~{fragments/advisor-card-modal :: advisorCardModal(${dashboard?.assignedAdvisorCard})}"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
-<script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/app.js(v='3.2')}"></script>
 <script>
     (function () {
         'use strict';
@@ -366,6 +381,23 @@
             if (typeof Chart === 'undefined') {
                 return;
             }
+
+            function chartPalette(theme) {
+                var isDark = theme === 'dark';
+                return {
+                    text: isDark ? '#f1f5f9' : '#071133',
+                    tick: isDark ? '#94a3b8' : '#334155',
+                    grid: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(7, 17, 51, 0.06)',
+                    border: isDark ? '#141b28' : '#ffffff',
+                    credits: isDark
+                        ? ['#2dd4bf', '#2b8be0', '#ffd23f', '#334155']
+                        : ['#14a3a8', '#006bb6', '#ffd23f', '#cbd5e1'],
+                    skills: isDark ? ['#2dd4bf', '#ffd23f'] : ['#14a3a8', '#ffd23f']
+                };
+            }
+
+            var creditsChart = null;
+            var skillChart = null;
 
             fetch('/api/student/progress', {
                 headers: { 'Accept': 'application/json' }
@@ -377,16 +409,17 @@
                 return resp.json();
             })
             .then(function (data) {
+                var pal = chartPalette(document.documentElement.getAttribute('data-theme'));
                 var creditsCanvas = document.getElementById('creditsDoughnutChart');
                 if (creditsCanvas) {
-                    new Chart(creditsCanvas, {
+                    creditsChart = new Chart(creditsCanvas, {
                         type: 'doughnut',
                         data: {
                             labels: data.creditLabels,
                             datasets: [{
                                 data: data.creditValues,
-                                backgroundColor: ['#16A34A', '#2563EB', '#0D9488', '#E2E8F0'],
-                                borderColor: '#FFFFFF',
+                                backgroundColor: pal.credits,
+                                borderColor: pal.border,
                                 borderWidth: 2
                             }]
                         },
@@ -398,6 +431,7 @@
                                 legend: {
                                     position: 'bottom',
                                     labels: {
+                                        color: pal.text,
                                         boxWidth: 12,
                                         padding: 14,
                                         font: { family: 'Inter, sans-serif', size: 12 }
@@ -410,14 +444,14 @@
 
                 var skillCanvas = document.getElementById('skillReadinessChart');
                 if (skillCanvas) {
-                    new Chart(skillCanvas, {
+                    skillChart = new Chart(skillCanvas, {
                         type: 'bar',
                         data: {
                             labels: data.skillChartLabels,
                             datasets: [{
                                 label: 'Skills Count',
                                 data: data.skillChartCounts,
-                                backgroundColor: ['#0D9488', '#F59E0B'],
+                                backgroundColor: pal.skills,
                                 borderRadius: 6,
                                 barThickness: 26
                             }]
@@ -429,10 +463,11 @@
                             scales: {
                                 x: {
                                     beginAtZero: true,
-                                    ticks: { stepSize: 1, precision: 0 },
-                                    grid: { color: '#F1F5F9' }
+                                    ticks: { stepSize: 1, precision: 0, color: pal.tick },
+                                    grid: { color: pal.grid }
                                 },
                                 y: {
+                                    ticks: { color: pal.text },
                                     grid: { display: false }
                                 }
                             },
@@ -442,6 +477,23 @@
                         }
                     });
                 }
+
+                window.addEventListener('edupath-theme-change', function (e) {
+                    var nextPal = chartPalette(e.detail || document.documentElement.getAttribute('data-theme'));
+                    if (creditsChart) {
+                        creditsChart.data.datasets[0].backgroundColor = nextPal.credits;
+                        creditsChart.data.datasets[0].borderColor = nextPal.border;
+                        creditsChart.options.plugins.legend.labels.color = nextPal.text;
+                        creditsChart.update();
+                    }
+                    if (skillChart) {
+                        skillChart.data.datasets[0].backgroundColor = nextPal.skills;
+                        skillChart.options.scales.x.ticks.color = nextPal.tick;
+                        skillChart.options.scales.x.grid.color = nextPal.grid;
+                        skillChart.options.scales.y.ticks.color = nextPal.text;
+                        skillChart.update();
+                    }
+                });
             })
             .catch(function (err) {
                 console.warn('Progress chart initialization skipped:', err);

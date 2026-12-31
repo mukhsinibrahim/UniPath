@@ -7,7 +7,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
 </head>
 <body>
 <div class="app-shell">
@@ -39,6 +59,7 @@
                                     class="advisor-trigger-link"
                                     data-modal-open="advisorQuickViewModal"
                                     th:text="${assignedAdvisor.fullName}">Dr. Sarah Jenkins</button>
+                            <span class="badge badge-verified" style="margin-left: 6px;">Verified Advisor</span>
                         </div>
                         <p class="action-banner-desc">
                             <span th:if="${!#strings.isEmpty(assignedAdvisor.academicRank)}" th:text="${assignedAdvisor.academicRank + ' • '}">Lecturer • </span>
@@ -83,12 +104,13 @@
                             14:00 - 14:30 UTC
                         </div>
                         <div class="meeting-creds-box">
-                            <div><span class="badge badge-channel" th:text="${slot.meetingPlatform ?: 'In-Person'}">Google Meet</span></div>
+                            <div><span class="badge badge-channel" th:attr="data-channel=${slot.meetingPlatform}" th:text="${slot.meetingPlatform ?: 'In-Person'}">Google Meet</span></div>
                             <div class="slot-card-loc" th:text="${slot.locationOrLink}">Room B-204</div>
-                            <div th:if="${slot.meetingId != null and !#strings.isEmpty(slot.meetingId)}">
-                                ID: <strong th:text="${slot.meetingId}">123</strong>
-                                <span th:if="${slot.meetingPasscode != null and !#strings.isEmpty(slot.meetingPasscode)}"
-                                      th:text="${' • Passcode: ' + slot.meetingPasscode}"></span>
+                            <div th:if="${slot.meetingId != null and !#strings.isEmpty(slot.meetingId)}" style="display: flex; flex-wrap: wrap; gap: 4px;">
+                                <span class="cred-chip">ID: <strong th:text="${slot.meetingId}">123</strong></span>
+                                <span class="cred-chip" th:if="${slot.meetingPasscode != null and !#strings.isEmpty(slot.meetingPasscode)}">
+                                    Passcode: <strong th:text="${slot.meetingPasscode}">PASS</strong>
+                                </span>
                             </div>
                         </div>
                         <div style="margin-top: auto; padding-top: 6px;">
@@ -145,7 +167,7 @@
                             </td>
                             <td>
                                 <div class="meeting-creds-box">
-                                    <div><span class="badge badge-channel" th:text="${appt.meetingPlatform ?: 'In-Person'}">In-Person</span></div>
+                                    <div><span class="badge badge-channel" th:attr="data-channel=${appt.meetingPlatform}" th:text="${appt.meetingPlatform ?: 'In-Person'}">In-Person</span></div>
                                     <a th:if="${appt.meetingLink != null and !#strings.isEmpty(appt.meetingLink)}"
                                        th:href="${appt.meetingLink}"
                                        target="_blank"
@@ -154,23 +176,23 @@
                                        th:text="${appt.meetingLink}">Join Meeting</a>
                                     <span th:if="${appt.meetingLink == null or #strings.isEmpty(appt.meetingLink)}"
                                           th:text="${appt.locationOrLink}">Room B-204</span>
-                                    <div th:if="${appt.meetingId != null and !#strings.isEmpty(appt.meetingId)}">
+                                    <span class="cred-chip" th:if="${appt.meetingId != null and !#strings.isEmpty(appt.meetingId)}">
                                         ID: <strong th:text="${appt.meetingId}">123</strong>
-                                    </div>
-                                    <div th:if="${appt.meetingPasscode != null and !#strings.isEmpty(appt.meetingPasscode)}">
+                                    </span>
+                                    <span class="cred-chip" th:if="${appt.meetingPasscode != null and !#strings.isEmpty(appt.meetingPasscode)}">
                                         Passcode: <strong th:text="${appt.meetingPasscode}">PASS</strong>
-                                    </div>
+                                    </span>
                                 </div>
                             </td>
                             <td>
                                 <span class="badge"
-                                      th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-approved' : (${appt.status.name() == 'COMPLETED'} ? ' badge-info' : (${appt.status.name() == 'CANCELLED'} ? ' badge-error' : ' badge-pending'))"
+                                      th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-ocean' : (${appt.status.name() == 'COMPLETED'} ? ' badge-approved' : (${appt.status.name() == 'CANCELLED'} ? ' badge-error' : ' badge-gold'))"
                                       th:text="${appt.statusLabel}">Confirmed</span>
                             </td>
                             <td>
                                 <div class="table-actions">
                                     <a th:href="@{/student/advising/appointments/{id}/ics(id=${appt.id})}"
-                                       class="btn btn-secondary btn-sm">Download .ics</a>
+                                       class="btn btn-teal btn-sm">Download .ics</a>
                                     <form th:if="${appt.status.name() == 'PENDING' or appt.status.name() == 'CONFIRMED'}"
                                           th:action="@{/student/advising/appointments/{id}/cancel(id=${appt.id})}"
                                           method="post"
@@ -251,6 +273,6 @@
 
 <div th:replace="~{fragments/advisor-card-modal :: advisorCardModal(${assignedAdvisor})}"></div>
 
-<script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/app.js(v='3.2')}"></script>
 </body>
 </html>

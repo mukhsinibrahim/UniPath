@@ -7,7 +7,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
 </head>
 <body>
 <div class="app-shell">
@@ -38,7 +58,7 @@
 
             <!-- 4 Advisor KPI Cards -->
             <section class="kpi-grid" aria-label="Advisor Summary Metrics">
-                <article class="card kpi-card">
+                <article class="card kpi-card kpi-accent-ocean">
                     <div class="kpi-header">
                         <span class="kpi-label">Assigned Students</span>
                         <span class="badge badge-approved">Active Cohort</span>
@@ -47,7 +67,7 @@
                     <div class="kpi-sub">Advisees linked to your caseload</div>
                 </article>
 
-                <article class="card kpi-card">
+                <article class="card kpi-card kpi-accent-gold">
                     <div class="kpi-header">
                         <span class="kpi-label">Plans Awaiting Review</span>
                         <span class="badge badge-pending">Pending</span>
@@ -56,7 +76,7 @@
                     <div class="kpi-sub">Submitted for advisor approval</div>
                 </article>
 
-                <article class="card kpi-card">
+                <article class="card kpi-card kpi-accent-teal">
                     <div class="kpi-header">
                         <span class="kpi-label">Upcoming Sessions</span>
                         <span class="badge badge-role">Scheduled</span>
@@ -65,7 +85,7 @@
                     <div class="kpi-sub">Pending or confirmed meetings</div>
                 </article>
 
-                <article class="card kpi-card">
+                <article class="card kpi-card kpi-accent-navy">
                     <div class="kpi-header">
                         <span class="kpi-label">Dispatched Notifications</span>
                         <span class="badge badge-career">Outbox</span>
@@ -131,7 +151,7 @@
                                 </div>
                             </div>
                             <span class="badge"
-                                  th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-approved' : ' badge-pending'"
+                                  th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-ocean' : ' badge-gold'"
                                   th:text="${appt.statusLabel}">Confirmed</span>
                         </div>
                     </div>
@@ -172,6 +192,6 @@
         </main>
     </div>
 </div>
-<script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/app.js(v='3.2')}"></script>
 </body>
 </html>

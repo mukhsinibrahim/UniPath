@@ -36,7 +36,15 @@ class Milestone1IntegrationTests {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("login"))
-                .andExpect(content().string(containsString("Academic Advising Portal")));
+                .andExpect(content().string(containsString("Academic Advising Portal")))
+                .andExpect(content().string(containsString("Sign In")))
+                .andExpect(content().string(containsString("Demo Portal Accounts")))
+                .andExpect(content().string(containsString("class=\"login-art\"")))
+                .andExpect(content().string(containsString("class=\"safari-footer\"")))
+                .andExpect(content().string(containsString("preload-transitions")))
+                .andExpect(content().string(containsString("localStorage.getItem('edupath-theme')")))
+                .andExpect(content().string(containsString("ui-state.js")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("You have been signed out safely."))));
 
         mockMvc.perform(get("/register"))
                 .andExpect(status().isOk())
@@ -45,7 +53,7 @@ class Milestone1IntegrationTests {
 
         mockMvc.perform(get("/css/style.css"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("--color-primary: #2563EB")));
+                .andExpect(content().string(containsString("--ocean-600: #006bb6")));
     }
 
     @Test
@@ -179,9 +187,9 @@ class Milestone1IntegrationTests {
 
     @Test
     @WithMockUser(username = "student@portal.edu", roles = "STUDENT")
-    void logoutRedirectsToLoginWithLogoutParam() throws Exception {
+    void logoutRedirectsToCleanLoginPage() throws Exception {
         mockMvc.perform(post("/logout").with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login?logout"));
+                .andExpect(redirectedUrl("/login"));
     }
 }

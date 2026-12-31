@@ -29,8 +29,9 @@
                         <span th:if="${#strings.isEmpty(advisor.avatarUrl)}"
                               th:text="${!#strings.isEmpty(advisor.fullName) ? #strings.substring(advisor.fullName, 0, 1).toUpperCase() : 'A'}">S</span>
                     </div>
-                    <span class="badge badge-approved"
+                    <span class="badge badge-ocean"
                           th:text="${!#strings.isEmpty(advisor.academicRank) ? advisor.academicRank : 'Academic Advisor'}">Lecturer</span>
+                    <span class="badge badge-verified">Verified Advisor</span>
                     <div class="section-subtitle"
                          style="text-align: center;"
                          th:text="${!#strings.isEmpty(advisor.department) ? advisor.department : 'Academic Advising'}">Computer Science</div>
@@ -80,7 +81,7 @@
                    th:href="@{${advisor.cvFileUrl}}"
                    target="_blank"
                    rel="noopener"
-                   class="btn btn-secondary">View Verified CV (PDF)</a>
+                   class="btn btn-ocean-soft">View Verified CV (PDF)</a>
                 <span th:if="${#strings.isEmpty(advisor.cvFileUrl)}"
                       class="section-subtitle">CV Verified on File</span>
             </div>
