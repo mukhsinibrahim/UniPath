@@ -3,104 +3,339 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign In | Academic Advising &amp; Career Path Planner</title>
+    <title>Sign In | EduPath — Academic Advising Portal &amp; Career Path Planner</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
 </head>
-<body class="auth-page">
-    <main class="auth-card">
-        <div class="auth-header">
-            <div class="auth-logo" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+<body class="auth-page auth-page-split">
+
+    <button id="theme-toggle"
+            type="button"
+            class="theme-toggle-btn theme-toggle-floating"
+            data-theme-toggle
+            aria-label="Toggle day or night theme"
+            title="Switch theme">
+        <svg class="theme-icon-moon icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+        <svg class="theme-icon-sun icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <line x1="12" y1="2" x2="12" y2="4"></line>
+            <line x1="12" y1="20" x2="12" y2="22"></line>
+            <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+            <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+            <line x1="2" y1="12" x2="4" y2="12"></line>
+            <line x1="20" y1="12" x2="22" y2="12"></line>
+            <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line>
+            <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
+        </svg>
+    </button>
+
+    <main class="login-shell">
+        <div class="login-brand">
+            <span class="login-brand-badge" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
                     <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
                 </svg>
-            </div>
-            <h1 class="auth-title">Academic Advising Portal</h1>
-            <p class="auth-subtitle">Interactive Student Degree &amp; Career Path Planner</p>
+            </span>
+            <span class="login-brand-label">EduPath <span>Portal</span></span>
         </div>
 
-        <div th:if="${param.registered}" class="alert alert-success" role="status">
-            Student account created successfully. Please sign in with your email address.
-        </div>
+        <div class="login-grid">
+            <!-- Left column: elevated login card -->
+            <section class="login-col-form" aria-labelledby="loginHeading">
+                <div class="login-card">
+                    <h1 id="loginHeading" class="login-heading">Sign In</h1>
+                    <p class="login-subtitle">Academic Advising &amp; Career Path Planner</p>
 
-        <div th:if="${param.advisorPending}" class="alert alert-info" role="status">
-            Your Academic Advisor application and CV have been submitted. An administrator will review and activate your account shortly.
-        </div>
+                    <div th:if="${param.registered}" class="alert alert-success" role="status">
+                        Student account created successfully. Please sign in with your email address.
+                    </div>
 
-        <div th:if="${param.logout}" class="alert alert-info" role="status">
-            You have been signed out safely.
-        </div>
+                    <div th:if="${param.advisorPending}" class="alert alert-info" role="status">
+                        Your Academic Advisor application and CV have been submitted. An administrator will review and activate your account shortly.
+                    </div>
 
-        <div th:if="${param.error}" class="alert alert-error" role="alert">
-            Invalid email/password or your account is pending admin approval / deactivated. Please verify and try again.
-        </div>
+                    <div th:if="${param.error}" class="alert alert-error" role="alert">
+                        Invalid email/password or your account is pending admin approval / deactivated. Please verify and try again.
+                    </div>
 
-        <form th:action="@{/login}" method="post">
-            <div class="form-group">
-                <label class="form-label" for="email">Email Address</label>
-                <input id="email"
-                       name="email"
-                       type="email"
-                       class="form-control"
-                       placeholder="e.g. student@portal.edu or name@atc.ac.tz"
-                       autocomplete="username"
-                       required
-                       autofocus>
-            </div>
+                    <form th:action="@{/login}" method="post">
+                        <div class="form-group">
+                            <label class="form-label" for="email">Email Address</label>
+                            <div class="input-icon-wrap">
+                                <svg class="field-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                                    <polyline points="22,6 12,13 2,6"></polyline>
+                                </svg>
+                                <input id="email"
+                                       name="email"
+                                       type="email"
+                                       class="form-control"
+                                       placeholder="e.g. student@portal.edu or name@atc.ac.tz"
+                                       autocomplete="username"
+                                       required
+                                       autofocus>
+                            </div>
+                        </div>
 
-            <div class="form-group">
-                <label class="form-label" for="password">Password</label>
-                <div class="password-input-wrap">
-                    <input id="password"
-                           name="password"
-                           type="password"
-                           class="form-control"
-                           placeholder="Enter your password"
-                           autocomplete="current-password"
-                           required>
-                    <button type="button"
-                            class="password-toggle-btn"
-                            data-password-toggle="password"
-                            aria-label="Show password">
-                        <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                        </svg>
-                        <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                            <line x1="1" y1="1" x2="23" y2="23"></line>
-                        </svg>
-                    </button>
+                        <div class="form-group">
+                            <label class="form-label" for="password">Password</label>
+                            <div class="input-icon-wrap password-input-wrap">
+                                <svg class="field-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                                <input id="password"
+                                       name="password"
+                                       type="password"
+                                       class="form-control"
+                                       placeholder="Enter your password"
+                                       autocomplete="current-password"
+                                       required>
+                                <button type="button"
+                                        class="password-toggle-btn"
+                                        data-password-toggle="password"
+                                        aria-label="Show password">
+                                    <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-navy btn-full">Sign In</button>
+                    </form>
+
+                    <div class="auth-footer">
+                        New student?
+                        <a th:href="@{/register}" style="font-weight: 600;">Create a student account</a>
+                    </div>
+
+                    <div class="demo-box">
+                        <div class="demo-box-title">Demo Portal Accounts</div>
+                        <div class="demo-row">
+                            <span>Student</span>
+                            <code>student@portal.edu / student123</code>
+                        </div>
+                        <div class="demo-row">
+                            <span>Advisor</span>
+                            <code>advisor@portal.edu / advisor123</code>
+                        </div>
+                        <div class="demo-row">
+                            <span>Admin</span>
+                            <code>admin@portal.edu / admin123</code>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            </section>
 
-            <button type="submit" class="btn btn-primary btn-full">Sign In to Portal</button>
-        </form>
+            <!-- Right column: animated line-art illustration (hidden below 900px) -->
+            <aside class="login-art" aria-hidden="true">
+                <svg viewBox="0 0 560 470" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                    <defs>
+                        <radialGradient id="ill-lamp-grad" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#ffd23f" stop-opacity="0.45"/>
+                            <stop offset="100%" stop-color="#ffd23f" stop-opacity="0"/>
+                        </radialGradient>
+                        <linearGradient id="ill-cone-grad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#ffd23f" stop-opacity="0.22"/>
+                            <stop offset="100%" stop-color="#7fe0e2" stop-opacity="0.04"/>
+                        </linearGradient>
+                        <linearGradient id="ill-sheen-grad" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                            <stop offset="50%" stop-color="#ffffff" stop-opacity="0.85"/>
+                            <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                        </linearGradient>
+                        <clipPath id="ill-window-clip">
+                            <rect x="332" y="42" width="176" height="156" rx="5"/>
+                        </clipPath>
+                    </defs>
 
-        <div class="auth-footer">
-            New student?
-            <a th:href="@{/register}" style="font-weight: 600;">Create a student account</a>
-        </div>
+                    <!-- Soft backdrop blob -->
+                    <path d="M92 300 C70 200 150 110 260 100 C380 90 500 150 520 260 C540 370 450 440 320 446 C200 452 112 400 92 300 Z" fill="#e6f7f7" opacity="0.75"/>
 
-        <div class="demo-box">
-            <div class="demo-box-title">Demo Portal Accounts</div>
-            <div class="demo-row">
-                <span>Student</span>
-                <code>student@portal.edu / student123</code>
-            </div>
-            <div class="demo-row">
-                <span>Advisor</span>
-                <code>advisor@portal.edu / advisor123</code>
-            </div>
-            <div class="demo-row">
-                <span>Admin</span>
-                <code>admin@portal.edu / admin123</code>
-            </div>
+                    <!-- Window with sunlit sheen -->
+                    <g>
+                        <rect class="ill-window-pane" x="330" y="40" width="180" height="160" rx="6" fill="#f4fbff" stroke="#071133" stroke-width="2"/>
+                        <circle cx="478" cy="74" r="13" fill="#fff8db" stroke="#ffd23f" stroke-width="2"/>
+                        <path class="ill-surface" d="M350 168 C362 156 378 156 386 164 C394 154 412 156 416 168 Z" fill="#ffffff" stroke="#071133" stroke-width="1.4"/>
+                        <g clip-path="url(#ill-window-clip)">
+                            <g class="ill-sheen">
+                                <rect x="320" y="20" width="46" height="210" fill="url(#ill-sheen-grad)" transform="skewX(-22)"/>
+                            </g>
+                        </g>
+                        <line x1="420" y1="40" x2="420" y2="200" stroke="#071133" stroke-width="2"/>
+                        <line x1="330" y1="120" x2="510" y2="120" stroke="#071133" stroke-width="2"/>
+                        <rect class="ill-surface" x="322" y="200" width="196" height="8" rx="3" fill="#ffffff" stroke="#071133" stroke-width="2"/>
+                    </g>
+
+                    <!-- Floor -->
+                    <line x1="16" y1="446" x2="548" y2="446" stroke="#071133" stroke-width="1.5" stroke-opacity="0.25" stroke-linecap="round"/>
+                    <ellipse cx="310" cy="444" rx="150" ry="7" fill="#071133" opacity="0.06"/>
+
+                    <!-- Floor lamp + glow -->
+                    <g>
+                        <path class="ill-lamp-glow" d="M66 132 L120 132 L190 444 L-4 444 Z" fill="url(#ill-cone-grad)"/>
+                        <circle class="ill-lamp-glow" cx="93" cy="132" r="52" fill="url(#ill-lamp-grad)"/>
+                        <ellipse cx="56" cy="442" rx="24" ry="5" fill="#071133"/>
+                        <line x1="56" y1="440" x2="56" y2="150" stroke="#071133" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M56 150 C56 122 70 106 92 104" fill="none" stroke="#071133" stroke-width="2.5" stroke-linecap="round"/>
+                        <path class="ill-surface" d="M76 100 L110 100 L122 132 L64 132 Z" fill="#ffffff" stroke="#071133" stroke-width="2" stroke-linejoin="round"/>
+                        <circle cx="93" cy="134" r="5" fill="#ffd23f" stroke="#071133" stroke-width="1.4"/>
+                    </g>
+
+                    <!-- Coffee mug with steam -->
+                    <g>
+                        <path class="ill-steam s1" d="M147 396 c-4 -6 4 -10 0 -16 c-4 -6 4 -10 0 -16" fill="none" stroke="#8fa3b8" stroke-width="1.8" stroke-linecap="round"/>
+                        <path class="ill-steam s2" d="M154 396 c-4 -6 4 -10 0 -16 c-4 -6 4 -10 0 -16" fill="none" stroke="#8fa3b8" stroke-width="1.8" stroke-linecap="round"/>
+                        <path class="ill-steam s3" d="M161 396 c-4 -6 4 -10 0 -16 c-4 -6 4 -10 0 -16" fill="none" stroke="#8fa3b8" stroke-width="1.8" stroke-linecap="round"/>
+                        <ellipse cx="154" cy="444" rx="18" ry="3" fill="#071133" opacity="0.08"/>
+                        <path class="ill-surface" d="M140 404 h28 v30 a8 8 0 0 1 -8 8 h-12 a8 8 0 0 1 -8 -8 Z" fill="#ffffff" stroke="#071133" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M168 412 c11 0 11 16 0 16" fill="none" stroke="#071133" stroke-width="2"/>
+                        <line x1="144" y1="414" x2="164" y2="414" stroke="#14a3a8" stroke-width="2" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- Potted plant (leaves sway from pot rim) -->
+                    <g>
+                        <g class="ill-plant">
+                            <path d="M500 386 C498 344 490 312 478 286" fill="none" stroke="#071133" stroke-width="1.8" stroke-linecap="round"/>
+                            <path d="M500 386 C504 346 516 320 530 300" fill="none" stroke="#071133" stroke-width="1.8" stroke-linecap="round"/>
+                            <path d="M500 386 C500 362 502 342 500 322" fill="none" stroke="#071133" stroke-width="1.8" stroke-linecap="round"/>
+                            <path d="M500 386 C494 370 488 360 480 352" fill="none" stroke="#071133" stroke-width="1.6" stroke-linecap="round"/>
+                            <path d="M478 286 C462 272 458 254 466 240 C480 250 484 270 478 286 Z" fill="#19b5b8" stroke="#071133" stroke-width="1.4"/>
+                            <path d="M488 318 C468 314 452 300 450 286 C468 288 482 302 488 318 Z" fill="#19b5b8" stroke="#071133" stroke-width="1.4"/>
+                            <path d="M500 322 C492 306 494 286 504 274 C512 290 510 310 500 322 Z" fill="#19b5b8" stroke="#071133" stroke-width="1.4"/>
+                            <path d="M530 300 C532 282 542 270 556 266 C555 284 544 296 530 300 Z" fill="#19b5b8" stroke="#071133" stroke-width="1.4"/>
+                            <path d="M512 336 C526 326 542 326 552 334 C540 344 524 346 512 336 Z" fill="#19b5b8" stroke="#071133" stroke-width="1.4"/>
+                            <path d="M480 352 C464 346 454 334 452 322 C468 324 478 336 480 352 Z" fill="#19b5b8" stroke="#071133" stroke-width="1.4"/>
+                        </g>
+                        <path class="ill-surface" d="M472 392 L528 392 L520 442 L480 442 Z" fill="#ffffff" stroke="#071133" stroke-width="2" stroke-linejoin="round"/>
+                        <rect class="ill-surface" x="466" y="384" width="68" height="10" rx="3" fill="#ffffff" stroke="#071133" stroke-width="2"/>
+                    </g>
+
+                    <!-- Teal beanbag -->
+                    <path d="M196 438 C174 420 176 372 204 344 C230 318 280 306 330 310 C382 314 420 338 432 374 C442 404 430 432 404 440 C340 452 250 452 196 438 Z" fill="#14a3a8" stroke="#071133" stroke-width="2"/>
+                    <path d="M222 360 C242 338 282 326 320 326" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
+                    <path d="M212 430 C262 440 350 442 408 430" fill="none" stroke="#0f8d92" stroke-width="4" stroke-linecap="round"/>
+
+                    <!-- Projection beam from laptop to roadmap card -->
+                    <path d="M252 272 L150 190 L300 190 Z" fill="#14a3a8" opacity="0.08"/>
+                    <line x1="252" y1="272" x2="150" y2="190" stroke="#14a3a8" stroke-width="1.4" stroke-dasharray="4 5" stroke-opacity="0.6"/>
+                    <line x1="252" y1="272" x2="300" y2="190" stroke="#14a3a8" stroke-width="1.4" stroke-dasharray="4 5" stroke-opacity="0.6"/>
+
+                    <!-- Student (legs static, torso/laptop breathe) -->
+                    <path d="M364 356 C340 342 300 328 270 322 C254 320 246 334 250 346 L248 414 L268 414 L272 354 C302 360 332 374 360 378 Z" fill="#071133"/>
+                    <path d="M236 420 C236 412 246 410 256 412 L274 416 C276 424 270 430 262 430 L242 430 C237 430 236 426 236 420 Z" fill="#ffffff" stroke="#071133" stroke-width="2" stroke-linejoin="round"/>
+
+                    <g class="ill-student">
+                        <!-- Torso / sweater -->
+                        <path d="M318 270 C330 262 350 264 360 276 C370 300 372 334 366 362 L322 368 C314 340 310 300 318 270 Z" fill="#ffffff" stroke="#071133" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M326 268 C332 276 342 278 350 272" fill="none" stroke="#14a3a8" stroke-width="2" stroke-linecap="round"/>
+                        <!-- Neck -->
+                        <rect x="327" y="256" width="11" height="13" rx="3" fill="#ffe1c7" stroke="#071133" stroke-width="1.8"/>
+                        <!-- Laptop -->
+                        <path d="M258 320 L330 328 L328 335 L256 327 Z" fill="#071133"/>
+                        <path d="M256 324 L244 270 L251 268 L263 322 Z" fill="#071133"/>
+                        <line x1="252" y1="272" x2="263" y2="320" stroke="#14a3a8" stroke-width="2" stroke-linecap="round"/>
+                        <!-- Far arm + hand -->
+                        <path d="M348 284 C336 302 326 314 322 322 L296 322" fill="none" stroke="#071133" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M348 284 C336 302 326 314 322 322 L296 322" fill="none" stroke="#e9eef4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                        <g class="ill-hand h2"><circle cx="292" cy="321" r="5" fill="#ffe1c7" stroke="#071133" stroke-width="1.6"/></g>
+                        <!-- Near arm + hand -->
+                        <path d="M340 282 C324 300 316 314 314 324 L282 320" fill="none" stroke="#071133" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M340 282 C324 300 316 314 314 324 L282 320" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+                        <g class="ill-hand"><circle cx="278" cy="319" r="5.5" fill="#ffe1c7" stroke="#071133" stroke-width="1.6"/></g>
+                        <!-- Head -->
+                        <circle cx="330" cy="238" r="22" fill="#ffe1c7" stroke="#071133" stroke-width="2"/>
+                        <path d="M308 236 C304 214 322 200 340 204 C356 208 360 228 352 246 C350 238 342 230 332 228 C322 226 314 230 308 236 Z" fill="#071133"/>
+                        <circle cx="344" cy="242" r="3.5" fill="#ffe1c7" stroke="#071133" stroke-width="1.4"/>
+                        <!-- Glasses -->
+                        <circle cx="317" cy="240" r="6.5" fill="#ffffff" fill-opacity="0.55" stroke="#071133" stroke-width="1.8"/>
+                        <line x1="323.5" y1="239.5" x2="340" y2="239" stroke="#071133" stroke-width="1.6" stroke-linecap="round"/>
+                        <path d="M312 253 q4 2.5 8 0" fill="none" stroke="#071133" stroke-width="1.5" stroke-linecap="round"/>
+                    </g>
+
+                    <!-- Floating academic roadmap wireframe card -->
+                    <g class="ill-card">
+                        <rect class="ill-surface" x="136" y="56" width="176" height="132" rx="10" fill="#ffffff" stroke="#071133" stroke-width="2"/>
+                        <line x1="136" y1="76" x2="312" y2="76" stroke="#071133" stroke-width="1.4"/>
+                        <circle cx="148" cy="66" r="3" fill="#ffd23f"/>
+                        <circle cx="158" cy="66" r="3" fill="#14a3a8"/>
+                        <circle cx="168" cy="66" r="3" fill="#006bb6"/>
+                        <rect x="182" y="63" width="62" height="6" rx="3" fill="#dbe4ee"/>
+                        <rect x="262" y="61" width="40" height="10" rx="5" fill="#fff8db" stroke="#ffd23f" stroke-width="1.2"/>
+                        <!-- Roadmap milestones -->
+                        <line x1="154" y1="96" x2="294" y2="96" stroke="#c9d6e3" stroke-width="2"/>
+                        <line x1="154" y1="96" x2="246" y2="96" stroke="#14a3a8" stroke-width="2"/>
+                        <circle cx="154" cy="96" r="6" fill="#14a3a8"/>
+                        <path d="M151 96 l2 2 l4 -4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="200" cy="96" r="6" fill="#14a3a8"/>
+                        <path d="M197 96 l2 2 l4 -4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="246" cy="96" r="6" fill="#ffffff" stroke="#006bb6" stroke-width="2"/>
+                        <circle cx="294" cy="96" r="6" fill="#ffffff" stroke="#c9d6e3" stroke-width="2"/>
+                        <!-- Course progress bars -->
+                        <rect x="150" y="116" width="34" height="6" rx="3" fill="#c9d6e3"/>
+                        <rect x="194" y="116" width="100" height="6" rx="3" fill="#eef2f6"/>
+                        <rect x="194" y="116" width="82" height="6" rx="3" fill="#14a3a8"/>
+                        <rect x="150" y="134" width="34" height="6" rx="3" fill="#c9d6e3"/>
+                        <rect x="194" y="134" width="100" height="6" rx="3" fill="#eef2f6"/>
+                        <rect x="194" y="134" width="60" height="6" rx="3" fill="#006bb6"/>
+                        <rect x="150" y="152" width="34" height="6" rx="3" fill="#c9d6e3"/>
+                        <rect x="194" y="152" width="100" height="6" rx="3" fill="#eef2f6"/>
+                        <rect x="194" y="152" width="38" height="6" rx="3" fill="#ffd23f"/>
+                        <!-- Typing line + blinking cursor -->
+                        <rect x="150" y="170" width="58" height="6" rx="3" fill="#dbe4ee"/>
+                        <rect class="ill-cursor" x="212" y="167" width="2" height="12" rx="1" fill="#006bb6"/>
+                    </g>
+                </svg>
+
+                <div class="login-art-caption">
+                    <span class="login-art-chip">Degree Roadmap</span>
+                    <span class="login-art-chip is-ocean">Career Matching</span>
+                    <span class="login-art-chip is-gold">Verified Advisors</span>
+                </div>
+            </aside>
         </div>
     </main>
-<script th:src="@{/js/app.js}"></script>
+
+    <!-- East African savanna wildlife silhouette footer (30% opacity, ocean-600 #006bb6) -->
+    <div th:replace="~{fragments/safari-footer :: safariFooter}"></div>
+    <!--
+        Raster alternative: if a cropped image is added at src/main/resources/static/images/tz-safari-footer.png,
+        replace the line above with:
+        <img th:src="@{/images/tz-safari-footer.png}" class="safari-footer-img" alt="" aria-hidden="true">
+        (.safari-footer-img uses mix-blend-mode: multiply; opacity: 0.30;)
+    -->
+
+<script th:src="@{/js/app.js(v='3.2')}"></script>
 </body>
 </html>

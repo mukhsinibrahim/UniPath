@@ -7,7 +7,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
 </head>
 <body>
 <div class="app-shell">
@@ -185,7 +205,7 @@
                             </td>
                             <td>
                                 <span class="badge"
-                                      th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-approved' : (${appt.status.name() == 'COMPLETED'} ? ' badge-info' : (${appt.status.name() == 'CANCELLED'} ? ' badge-error' : ' badge-pending'))"
+                                      th:classappend="${appt.status.name() == 'CONFIRMED'} ? ' badge-ocean' : (${appt.status.name() == 'COMPLETED'} ? ' badge-approved' : (${appt.status.name() == 'CANCELLED'} ? ' badge-error' : ' badge-gold'))"
                                       th:text="${appt.statusLabel}">Confirmed</span>
                             </td>
                             <td>
@@ -214,7 +234,7 @@
                                     </form>
 
                                     <a th:href="@{/advisor/appointments/{id}/ics(id=${appt.id})}"
-                                       class="btn btn-secondary btn-sm">Download .ics</a>
+                                       class="btn btn-teal btn-sm">Download .ics</a>
 
                                     <button type="button"
                                             class="btn btn-secondary btn-sm"
@@ -258,7 +278,9 @@
                         <tbody>
                         <tr th:each="logItem : ${deliveryLogs}">
                             <td>
-                                <span class="badge badge-channel" th:text="${logItem.channelType}">EMAIL</span>
+                                <span class="badge badge-channel"
+                                      th:attr="data-channel=${logItem.channelType}"
+                                      th:text="${logItem.channelType}">EMAIL</span>
                             </td>
                             <td th:text="${logItem.recipientEmail}">student@portal.edu</td>
                             <td style="font-family: monospace;" th:text="${logItem.destination}">student@portal.edu</td>
@@ -344,6 +366,6 @@
     </div>
 </div>
 
-<script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/app.js(v='3.2')}"></script>
 </body>
 </html>

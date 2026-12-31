@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+    East African savanna wildlife silhouette footer (decorative, 30% opacity).
+    Rendered as a crisp inline vector filled with ocean-600 (#006bb6) via `fill: currentColor`.
+
+    To swap in a cropped raster image later, add src/main/resources/static/images/tz-safari-footer.png
+    and replace the <div class="safari-footer"> block below with:
+
+        <img th:src="@{/images/tz-safari-footer.png}" class="safari-footer-img" alt="" aria-hidden="true">
+
+    (.safari-footer-img already applies mix-blend-mode: multiply; opacity: 0.30; in style.css)
+-->
+<div th:fragment="safariFooter" class="safari-footer" aria-hidden="true">
+    <svg viewBox="0 0 1440 240" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" focusable="false">
+        <defs>
+            <!-- Flat-topped acacia (base at y=140) -->
+            <symbol id="sf-acacia" viewBox="0 0 240 140" overflow="visible">
+                <path d="M112 140 L116 98 C110 82 96 68 78 58 L84 53 C100 61 112 73 118 85 C121 72 131 59 146 50 L151 55 C138 65 128 79 126 98 L131 140 Z"/>
+                <path d="M118 86 C124 74 136 66 170 60 L171 63 C140 70 128 78 121 90 Z"/>
+                <path d="M100 70 C90 64 70 60 46 60 L46 63 C70 64 88 68 98 74 Z"/>
+                <ellipse cx="78" cy="52" rx="70" ry="12"/>
+                <ellipse cx="152" cy="47" rx="82" ry="13"/>
+                <ellipse cx="118" cy="39" rx="62" ry="11"/>
+                <ellipse cx="36" cy="56" rx="34" ry="8"/>
+                <ellipse cx="206" cy="51" rx="38" ry="9"/>
+                <ellipse cx="176" cy="60" rx="20" ry="5"/>
+                <ellipse cx="48" cy="62" rx="16" ry="4"/>
+            </symbol>
+
+            <!-- Elephant walking right (feet at y=80) -->
+            <symbol id="sf-elephant" viewBox="0 0 112 80" overflow="visible">
+                <path d="M10 40 C10 20 30 8 55 8 C70 8 80 10 88 16 C98 14 108 22 108 36 C108 46 104 54 102 62 C101 70 102 76 107 80 L100 80 C95 74 94 66 95 58 C93 54 90 52 88 52 L87 80 L76 80 L73 60 L66 80 L56 80 L58 58 L40 58 L42 80 L31 80 L28 62 L22 80 L12 80 L18 56 C13 52 10 47 10 42 Z"/>
+                <path d="M11 38 C6 46 5 54 6 62 L8 62 C8 54 9 47 13 42 Z"/>
+                <path d="M94 50 C99 50 103 52 106 56 L105 57 C102 54 98 53 94 53 Z"/>
+            </symbol>
+
+            <!-- Giraffe facing right (feet at y=190) -->
+            <symbol id="sf-giraffe" viewBox="0 0 128 190" overflow="visible">
+                <path d="M18 112 C18 100 30 94 46 95 L62 93 L96 16 L95 6 L98 6 L99 12 L102 10 L101 4 L104 4 L105 12 C112 12 120 16 126 22 C127 26 124 28 120 28 L110 27 L84 106 C84 114 80 120 76 122 L77 190 L71 190 L68 130 L64 190 L58 190 L59 126 L36 124 L34 190 L28 190 L26 128 L22 190 L16 190 L18 120 C14 118 14 114 18 112 Z"/>
+                <path d="M18 106 L8 142 L11 143 L21 110 Z"/>
+                <path d="M93 22 L90 18 L96 17 Z"/>
+            </symbol>
+
+            <!-- Grazing gazelle (feet at y=40) -->
+            <symbol id="sf-gazelle-graze" viewBox="0 0 60 40" overflow="visible">
+                <path d="M6 14 C10 8 20 8 30 9 C38 9 42 12 46 16 L54 30 C56 32 58 34 57 36 L54 36 L48 26 C46 24 44 22 42 22 L42 40 L39 40 L38 25 L36 40 L33 40 L33 22 L16 22 L15 40 L12 40 L12 25 L9 40 L6 40 L8 22 C4 20 4 16 6 14 Z"/>
+                <path d="M52 28 C50 22 46 18 41 16 L41 17.5 C45 20 48 24 50 29 Z"/>
+                <path d="M6 14 L2 20 L3.5 21 L7 16 Z"/>
+            </symbol>
+
+            <!-- Alert standing gazelle (feet at y=44) -->
+            <symbol id="sf-gazelle-stand" viewBox="0 0 62 56" overflow="visible">
+                <path d="M6 18 C10 12 22 12 34 13 C40 13 44 14 46 16 L52 4 C53 2 56 2 58 4 L62 8 L60 10 L56 9 L52 20 C50 24 48 26 46 26 L46 44 L43 44 L42 28 L40 44 L37 44 L37 26 L18 26 L17 44 L14 44 L14 28 L11 44 L8 44 L10 26 C5 24 4 20 6 18 Z"/>
+                <path d="M54 3 C53 -4 50 -9 47 -12 L48.5 -12.5 C52 -8 55 -3 56 3 Z"/>
+                <path d="M56 3 C56 -3 55 -8 53 -12 L54.5 -12 C57 -8 58 -3 57.5 3 Z"/>
+                <path d="M6 18 L2 25 L3.5 26 L7 20 Z"/>
+            </symbol>
+
+            <!-- Zebra stripe cut-outs -->
+            <mask id="sf-zebra-mask" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="90">
+                <rect x="-10" y="-10" width="120" height="90" fill="#fff"/>
+                <path fill="#000" d="M22 14 l4 0 l-2 28 l-4 0 Z M32 13 l4 0 l-1 29 l-4 0 Z M42 13 l4 0 l0 29 l-4 0 Z M52 13 l4 0 l1 29 l-4 0 Z M64 15 l8 -5 l1.5 3 l-8 5 Z M66 23 l10 -5 l1.5 3 l-10 5 Z M14 30 l6 -2 l1 3 l-6 2 Z M13 50 l7 0 l0 3 l-7 0 Z M22 56 l6 0 l0 3 l-6 0 Z M55 50 l8 0 l0 3 l-8 0 Z M60 58 l7 0 l0 3 l-7 0 Z M78 10 l3 -3 l2 2 l-3 3 Z"/>
+            </mask>
+
+            <!-- Tufted savanna grass tile -->
+            <pattern id="sf-grass" x="0" y="204" width="36" height="22" patternUnits="userSpaceOnUse">
+                <path d="M0 22 L3 12 L5 22 L9 5 L12 22 L16 13 L18 22 L23 7 L26 22 L30 15 L33 22 L35 10 L36 22 Z"/>
+            </pattern>
+        </defs>
+
+        <!-- Left acacia -->
+        <use href="#sf-acacia" x="0" y="0" width="240" height="140" transform="translate(-6 67) scale(1.15)"/>
+
+        <!-- Grazing gazelles / antelopes -->
+        <use href="#sf-gazelle-graze" width="60" height="40" transform="translate(292 186)"/>
+        <use href="#sf-gazelle-graze" width="60" height="40" transform="translate(360 190) scale(0.9)"/>
+        <use href="#sf-gazelle-stand" width="62" height="56" transform="translate(432 182)"/>
+
+        <!-- Two tall giraffes -->
+        <use href="#sf-giraffe" width="128" height="190" transform="translate(530 46) scale(0.95)"/>
+        <use href="#sf-giraffe" width="128" height="190" transform="translate(664 74) scale(0.8)"/>
+
+        <!-- Zebra -->
+        <g transform="translate(784 156)">
+            <path mask="url(#sf-zebra-mask)" d="M12 22 C14 14 26 12 42 13 L62 13 C66 12 68 8 72 4 L76 2 C80 4 86 12 90 22 C91 26 88 28 85 27 L80 24 C78 30 74 34 70 36 L68 42 L68 70 L63 70 L62 46 L59 70 L54 70 L55 42 L28 42 L27 70 L22 70 L21 46 L17 70 L12 70 L14 40 C9 36 9 28 12 22 Z"/>
+            <path d="M72 4 L71 -4 L75 2 Z"/>
+            <path d="M12 24 L6 46 L8.5 47 L14 28 Z"/>
+        </g>
+
+        <!-- Line of walking elephants -->
+        <use href="#sf-elephant" width="112" height="80" transform="translate(898 146)"/>
+        <use href="#sf-elephant" width="112" height="80" transform="translate(1014 182) scale(0.55)"/>
+        <use href="#sf-elephant" width="112" height="80" transform="translate(1078 152.4) scale(0.92)"/>
+
+        <!-- Right acacia (mirrored) -->
+        <use href="#sf-acacia" x="0" y="0" width="240" height="140" transform="translate(1446 67) scale(-1.15 1.15)"/>
+
+        <!-- Savanna ground + continuous tufted grass horizon -->
+        <rect x="0" y="204" width="1440" height="24" fill="url(#sf-grass)"/>
+        <path d="M0 228 C200 220 400 230 720 224 C1000 218 1240 229 1440 222 L1440 240 L0 240 Z"/>
+    </svg>
+</div>
+</body>
+</html>

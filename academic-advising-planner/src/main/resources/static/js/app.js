@@ -27,42 +27,6 @@
             backdrop.addEventListener('click', closeSidebar);
         }
 
-        // Collapsible Desktop Sidebar Rail (persisted in localStorage)
-        var collapseBtn = document.getElementById('sidebarCollapseBtn');
-        var SIDEBAR_KEY = 'edupath.sidebar.collapsed';
-
-        function applySidebarCollapsed(collapsed) {
-            document.body.classList.toggle('sidebar-collapsed', collapsed);
-            if (collapseBtn) {
-                collapseBtn.innerHTML = collapsed ? '&raquo;' : '&laquo;';
-                collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-                collapseBtn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
-                collapseBtn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
-            }
-        }
-
-        try {
-            if (window.localStorage && localStorage.getItem(SIDEBAR_KEY) === 'true') {
-                applySidebarCollapsed(true);
-            }
-        } catch (ignored) {
-            // Ignore storage access errors
-        }
-
-        if (collapseBtn) {
-            collapseBtn.addEventListener('click', function () {
-                var nextCollapsed = !document.body.classList.contains('sidebar-collapsed');
-                applySidebarCollapsed(nextCollapsed);
-                try {
-                    if (window.localStorage) {
-                        localStorage.setItem(SIDEBAR_KEY, String(nextCollapsed));
-                    }
-                } catch (ignored) {
-                    // Ignore storage access errors
-                }
-            });
-        }
-
         // Vector SVG Password Visibility Toggles
         document.querySelectorAll('[data-password-toggle]').forEach(function (btn) {
             btn.addEventListener('click', function () {

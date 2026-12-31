@@ -7,7 +7,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.classList.add('preload-transitions');
+            try {
+                var savedTheme = localStorage.getItem('edupath-theme');
+                var theme = (savedTheme === 'dark' || savedTheme === 'light')
+                    ? savedTheme
+                    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                root.setAttribute('data-theme', theme);
+
+                var collapsed = localStorage.getItem('edupath-sidebar-collapsed') === 'true';
+                root.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+            } catch (e) {
+                root.setAttribute('data-theme', 'light');
+                root.setAttribute('data-sidebar', 'expanded');
+            }
+        })();
+    </script>
+    <script defer th:src="@{/js/ui-state.js(v='3.2')}"></script>
+    <link rel="stylesheet" th:href="@{/css/style.css(v='3.2')}">
 </head>
 <body>
 <div class="app-shell">
@@ -41,7 +61,8 @@
                     </div>
                 </div>
                 <div class="toolbar-actions">
-                    <span class="badge badge-approved"
+                    <span class="badge"
+                          th:classappend="${dashboard.cumulativeGpa >= 4.4} ? ' badge-gold' : ' badge-approved'"
                           th:text="${'GPA: ' + #numbers.formatDecimal(dashboard.cumulativeGpa, 1, 2) + ' / 5.00'}">GPA: 4.50 / 5.00</span>
                     <span class="badge badge-career"
                           th:text="${dashboard.earnedCredits + ' / ' + dashboard.requiredCredits + ' Credits'}">6 / 360 Credits</span>
@@ -67,7 +88,7 @@
                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                            class="form-control"
                            required>
-                    <button type="submit" class="btn btn-primary btn-sm">Upload Avatar</button>
+                    <button type="submit" class="btn btn-teal btn-sm">Upload Avatar</button>
                 </form>
             </section>
 
@@ -106,7 +127,7 @@
                             <td th:text="${item.credits}">3</td>
                             <td>
                                 <span class="badge"
-                                      th:classappend="${item?.status?.name() == 'COMPLETED'} ? ' badge-approved' : ' badge-role'"
+                                      th:classappend="${item?.status?.name() == 'COMPLETED'} ? ' badge-approved' : ' badge-ocean'"
                                       th:text="${item?.statusLabel ?: 'In Progress'}">Completed</span>
                             </td>
                             <td style="font-weight: 700;" th:text="${item.grade != null ? item.grade : 'In Progress'}">A</td>
@@ -349,6 +370,6 @@
         </main>
     </div>
 </div>
-<script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/app.js(v='3.2')}"></script>
 </body>
 </html>

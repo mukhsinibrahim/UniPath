@@ -4,12 +4,23 @@
 <body>
 <aside th:fragment="sidebar(currentUser, activePage)" id="appSidebar" class="sidebar" aria-label="Primary Navigation">
     <div class="sidebar-brand">
-        <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <div id="sidebarLogoToggle"
+             class="brand-mark sidebar-logo-btn sidebar-logo-toggle"
+             role="button"
+             tabindex="-1"
+             aria-label="Open sidebar"
+             data-sidebar-action="expand"
+             data-tooltip="Open sidebar">
+            <svg class="logo-glyph-cap logo-mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
                 <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
             </svg>
-        </span>
+            <svg class="logo-glyph-open logo-open-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+                <polyline points="14 9 17 12 14 15"></polyline>
+            </svg>
+        </div>
         <div class="brand-text">
             <span class="brand-title">EduPath Portal</span>
             <span class="brand-subtitle">Advising &amp; Career Hub</span>
@@ -17,9 +28,16 @@
         <button id="sidebarCollapseBtn"
                 type="button"
                 class="sidebar-collapse-btn"
+                data-sidebar-action="collapse"
                 aria-label="Collapse sidebar"
                 aria-expanded="true"
-                title="Collapse sidebar">&laquo;</button>
+                title="Collapse sidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+                <polyline points="16 15 13 12 16 9"></polyline>
+            </svg>
+        </button>
     </div>
 
     <nav class="sidebar-nav">
@@ -29,9 +47,9 @@
             <a th:href="@{/student/dashboard}"
                class="nav-link"
                data-tooltip="Dashboard"
-               title="Dashboard"
+               aria-label="Dashboard"
                th:classappend="${activePage == 'dashboard'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="3" width="7" height="7" rx="1"></rect>
                     <rect x="14" y="3" width="7" height="7" rx="1"></rect>
                     <rect x="14" y="14" width="7" height="7" rx="1"></rect>
@@ -42,9 +60,9 @@
             <a th:href="@{/student/planner}"
                class="nav-link"
                data-tooltip="Degree Planner"
-               title="Degree Planner"
+               aria-label="Degree Planner"
                th:classappend="${activePage == 'planner'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
                 </svg>
                 <span>Degree Planner</span>
@@ -52,9 +70,9 @@
             <a th:href="@{/student/careers}"
                class="nav-link"
                data-tooltip="Career Explorer"
-               title="Career Explorer"
+               aria-label="Career Explorer"
                th:classappend="${activePage == 'careers'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="10"></circle>
                     <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
                 </svg>
@@ -63,9 +81,9 @@
             <a th:href="@{/student/advising}"
                class="nav-link"
                data-tooltip="Advising"
-               title="Advising"
+               aria-label="Advising"
                th:classappend="${activePage == 'advising'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                     <line x1="16" y1="2" x2="16" y2="6"></line>
                     <line x1="8" y1="2" x2="8" y2="6"></line>
@@ -76,36 +94,25 @@
             <a th:href="@{/student/opportunities}"
                class="nav-link"
                data-tooltip="Opportunities"
-               title="Opportunities"
+               aria-label="Opportunities"
                th:classappend="${activePage == 'opportunities'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
                     <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
                 </svg>
                 <span>Opportunities</span>
             </a>
-            <a th:href="@{/student/profile}"
-               class="nav-link"
-               data-tooltip="Profile &amp; Contacts"
-               title="Profile &amp; Contacts"
-               th:classappend="${activePage == 'profile'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-                <span>Profile &amp; Contacts</span>
-            </a>
         </th:block>
 
         <!-- Advisor Navigation -->
         <th:block sec:authorize="hasRole('ADVISOR')">
-            <div class="nav-section-label">Advisor Workspace</div>
+            <div class="nav-section-label">Advisor Hub</div>
             <a th:href="@{/advisor/dashboard}"
                class="nav-link"
                data-tooltip="Dashboard"
-               title="Dashboard"
+               aria-label="Dashboard"
                th:classappend="${activePage == 'dashboard'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="3" width="7" height="7" rx="1"></rect>
                     <rect x="14" y="3" width="7" height="7" rx="1"></rect>
                     <rect x="14" y="14" width="7" height="7" rx="1"></rect>
@@ -116,9 +123,9 @@
             <a th:href="@{/advisor/students}"
                class="nav-link"
                data-tooltip="Assigned Students"
-               title="Assigned Students"
+               aria-label="Assigned Students"
                th:classappend="${activePage == 'students'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="9" cy="7" r="4"></circle>
                     <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
@@ -128,27 +135,16 @@
             </a>
             <a th:href="@{/advisor/appointments}"
                class="nav-link"
-               data-tooltip="Appointments &amp; Outbox"
-               title="Appointments &amp; Outbox"
+               data-tooltip="Appointments"
+               aria-label="Appointments &amp; Outbox"
                th:classappend="${activePage == 'appointments'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                     <line x1="16" y1="2" x2="16" y2="6"></line>
                     <line x1="8" y1="2" x2="8" y2="6"></line>
                     <line x1="3" y1="10" x2="21" y2="10"></line>
                 </svg>
                 <span>Appointments &amp; Outbox</span>
-            </a>
-            <a th:href="@{/advisor/profile}"
-               class="nav-link"
-               data-tooltip="Profile &amp; Credentials"
-               title="Profile &amp; Credentials"
-               th:classappend="${activePage == 'profile'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-                <span>Profile &amp; Credentials</span>
             </a>
         </th:block>
 
@@ -158,9 +154,9 @@
             <a th:href="@{/admin/dashboard}"
                class="nav-link"
                data-tooltip="Dashboard"
-               title="Dashboard"
+               aria-label="Dashboard"
                th:classappend="${activePage == 'dashboard'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="3" width="7" height="7" rx="1"></rect>
                     <rect x="14" y="3" width="7" height="7" rx="1"></rect>
                     <rect x="14" y="14" width="7" height="7" rx="1"></rect>
@@ -171,9 +167,9 @@
             <a th:href="@{/admin/courses}"
                class="nav-link"
                data-tooltip="Courses &amp; Skills"
-               title="Courses &amp; Skills"
+               aria-label="Courses &amp; Skills"
                th:classappend="${activePage == 'courses'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
                 </svg>
                 <span>Courses &amp; Skills</span>
@@ -181,9 +177,9 @@
             <a th:href="@{/admin/careers}"
                class="nav-link"
                data-tooltip="Career Paths"
-               title="Career Paths"
+               aria-label="Career Paths"
                th:classappend="${activePage == 'careers'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
                 </svg>
                 <span>Career Paths</span>
@@ -191,9 +187,9 @@
             <a th:href="@{/admin/opportunities}"
                class="nav-link"
                data-tooltip="Opportunities"
-               title="Opportunities"
+               aria-label="Opportunities"
                th:classappend="${activePage == 'opportunities'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
                     <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
                 </svg>
@@ -202,9 +198,9 @@
             <a th:href="@{/admin/users}"
                class="nav-link"
                data-tooltip="Users &amp; Advisors"
-               title="Users &amp; Advisors"
+               aria-label="Users &amp; Advisors"
                th:classappend="${activePage == 'users'} ? ' active'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="9" cy="7" r="4"></circle>
                     <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
@@ -215,9 +211,38 @@
         </th:block>
     </nav>
 
-    <div class="sidebar-footer">
+    <div class="sidebar-bottom">
+        <a sec:authorize="hasRole('STUDENT')"
+           th:href="@{/student/profile}"
+           class="nav-link sidebar-utility-link"
+           data-tooltip="Profile &amp; Contacts"
+           aria-label="Profile &amp; Contacts"
+           th:classappend="${activePage == 'profile'} ? ' active'">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>Profile &amp; Contacts</span>
+        </a>
+
+        <a sec:authorize="hasRole('ADVISOR')"
+           th:href="@{/advisor/profile}"
+           class="nav-link sidebar-utility-link"
+           data-tooltip="Profile &amp; Contacts"
+           aria-label="Profile &amp; Contacts"
+           th:classappend="${activePage == 'profile'} ? ' active'">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>Profile &amp; Contacts</span>
+        </a>
+
         <div class="sidebar-footer-card">
-            <span class="avatar-circle" aria-hidden="true">
+            <span class="avatar-circle sidebar-avatar-anchor"
+                  tabindex="0"
+                  th:attr="data-tooltip=${currentUser != null ? currentUser.fullName + ' (' + currentUser.role + ')' : 'Portal User'},
+                           aria-label=${currentUser != null ? currentUser.fullName + ' (' + currentUser.role + ')' : 'Portal User'}">
                 <img th:if="${currentUser != null and !#strings.isEmpty(currentUser.avatarUrl)}"
                      th:src="${currentUser.avatarUrl}"
                      th:alt="${currentUser.fullName}"
