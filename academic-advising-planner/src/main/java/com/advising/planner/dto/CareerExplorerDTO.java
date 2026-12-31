@@ -14,6 +14,7 @@ public class CareerExplorerDTO {
     private String averageSalaryRange;
     private String demandLevel;
     private boolean targetCareer;
+    private boolean programAligned;
     private int readinessPercent;
     private int projectedReadinessPercent;
     private List<String> acquiredSkills = new ArrayList<>();
@@ -71,6 +72,14 @@ public class CareerExplorerDTO {
 
     public void setTargetCareer(boolean targetCareer) {
         this.targetCareer = targetCareer;
+    }
+
+    public boolean isProgramAligned() {
+        return programAligned;
+    }
+
+    public void setProgramAligned(boolean programAligned) {
+        this.programAligned = programAligned;
     }
 
     public int getReadinessPercent() {

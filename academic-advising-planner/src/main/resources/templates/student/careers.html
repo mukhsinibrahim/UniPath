@@ -104,6 +104,8 @@
                                          th:text="${career.averageSalaryRange != null ? career.averageSalaryRange : 'Competitive Market Range'}">$75,000 - $115,000 / yr</div>
                                 </div>
                                 <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <span class="badge badge-approved"
+                                          th:if="${career.programAligned}">Your Program</span>
                                     <span class="badge badge-top-match"
                                           th:if="${careerStat.first and career.readinessPercent > 0}">Top Match</span>
                                     <span class="badge"

@@ -4,12 +4,15 @@ import com.advising.planner.dto.AdminDashboardStatsDTO;
 import com.advising.planner.dto.AdvisorCreateDTO;
 import com.advising.planner.dto.UserResponseDTO;
 import com.advising.planner.model.AdvisorProfile;
+import com.advising.planner.model.ProgramRequestStatus;
 import com.advising.planner.model.Role;
 import com.advising.planner.model.User;
+import com.advising.planner.repository.AcademicProgramRepository;
 import com.advising.planner.repository.AdvisorProfileRepository;
 import com.advising.planner.repository.CareerPathRepository;
 import com.advising.planner.repository.CourseRepository;
 import com.advising.planner.repository.OpportunityRepository;
+import com.advising.planner.repository.ProgramRequestRepository;
 import com.advising.planner.repository.SkillRepository;
 import com.advising.planner.repository.UserRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +35,8 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final AdvisorProfileRepository advisorProfileRepository;
+    private final AcademicProgramRepository academicProgramRepository;
+    private final ProgramRequestRepository programRequestRepository;
     private final CourseRepository courseRepository;
     private final CareerPathRepository careerPathRepository;
     private final OpportunityRepository opportunityRepository;
@@ -43,6 +48,8 @@ public class AdminUserService {
     public AdminUserService(
             UserRepository userRepository,
             AdvisorProfileRepository advisorProfileRepository,
+            AcademicProgramRepository academicProgramRepository,
+            ProgramRequestRepository programRequestRepository,
             CourseRepository courseRepository,
             CareerPathRepository careerPathRepository,
             OpportunityRepository opportunityRepository,
@@ -52,6 +59,8 @@ public class AdminUserService {
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.advisorProfileRepository = advisorProfileRepository;
+        this.academicProgramRepository = academicProgramRepository;
+        this.programRequestRepository = programRequestRepository;
         this.courseRepository = courseRepository;
         this.careerPathRepository = careerPathRepository;
         this.opportunityRepository = opportunityRepository;
@@ -63,7 +72,7 @@ public class AdminUserService {
 
     @Transactional(readOnly = true)
     public AdminDashboardStatsDTO getDashboardStats() {
-        return new AdminDashboardStatsDTO(
+        AdminDashboardStatsDTO stats = new AdminDashboardStatsDTO(
                 userRepository.countByRole(Role.STUDENT),
                 userRepository.countByRole(Role.ADVISOR),
                 courseRepository.count(),
@@ -72,6 +81,9 @@ public class AdminUserService {
                 skillRepository.count(),
                 userRepository.count()
         );
+        stats.setActivePrograms(academicProgramRepository.countByActiveTrue());
+        stats.setPendingProgramRequests(programRequestRepository.countByStatus(ProgramRequestStatus.PENDING));
+        return stats;
     }
 
     @Transactional(readOnly = true)

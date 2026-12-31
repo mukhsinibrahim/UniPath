@@ -24,6 +24,7 @@ public class OpportunityCardDTO {
     private List<String> matchedSkills = new ArrayList<>();
     private List<String> missingSkills = new ArrayList<>();
     private int skillMatchPercent;
+    private boolean programRecommended;
 
     public OpportunityCardDTO() {
     }
@@ -130,5 +131,13 @@ public class OpportunityCardDTO {
 
     public void setSkillMatchPercent(int skillMatchPercent) {
         this.skillMatchPercent = skillMatchPercent;
+    }
+
+    public boolean isProgramRecommended() {
+        return programRecommended;
+    }
+
+    public void setProgramRecommended(boolean programRecommended) {
+        this.programRecommended = programRecommended;
     }
 }

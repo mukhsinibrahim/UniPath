@@ -31,7 +31,7 @@ public class AcademicProgram {
     @Column(nullable = false, unique = true, length = 30)
     private String code;
 
-    @Column(nullable = false, length = 200)
+    @Column(nullable = false, unique = true, length = 200)
     private String name;
 
     @Enumerated(EnumType.STRING)
@@ -43,6 +43,15 @@ public class AcademicProgram {
 
     @Column(name = "required_credits", nullable = false)
     private Integer requiredCredits;
+
+    @Column(name = "duration_semesters", nullable = false, columnDefinition = "INT DEFAULT 6")
+    private Integer durationSemesters = 6;
+
+    @Column(columnDefinition = "TEXT", nullable = true)
+    private String description;
+
+    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
+    private Boolean active = Boolean.TRUE;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -60,6 +69,14 @@ public class AcademicProgram {
     )
     private Set<CareerPath> careerPaths = new LinkedHashSet<>();
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "program_opportunities",
+            joinColumns = @JoinColumn(name = "program_id"),
+            inverseJoinColumns = @JoinColumn(name = "opportunity_id")
+    )
+    private Set<Opportunity> opportunities = new LinkedHashSet<>();
+
     public AcademicProgram() {
     }
 
@@ -69,6 +86,19 @@ public class AcademicProgram {
         this.level = level;
         this.department = department;
         this.requiredCredits = requiredCredits;
+        this.durationSemesters = defaultDurationForLevel(level);
+        this.active = Boolean.TRUE;
+    }
+
+    public static int defaultDurationForLevel(AcademicLevel level) {
+        if (level == null) {
+            return 6;
+        }
+        return switch (level) {
+            case CERTIFICATE, ORDINARY_DIPLOMA, MASTERS_DEGREE -> 4;
+            case POSTGRADUATE_DIPLOMA -> 2;
+            case HIGHER_DIPLOMA, BACHELOR_DEGREE, DOCTORATE -> 6;
+        };
     }
 
     public Long getId() {
@@ -119,6 +149,30 @@ public class AcademicProgram {
         this.requiredCredits = requiredCredits;
     }
 
+    public Integer getDurationSemesters() {
+        return durationSemesters != null ? durationSemesters : 6;
+    }
+
+    public void setDurationSemesters(Integer durationSemesters) {
+        this.durationSemesters = durationSemesters;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public boolean isActive() {
+        return !Boolean.FALSE.equals(active);
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
     public Set<Course> getCourses() {
         return courses;
     }
@@ -133,6 +187,18 @@ public class AcademicProgram {
 
     public void setCareerPaths(Set<CareerPath> careerPaths) {
         this.careerPaths = careerPaths;
+    }
+
+    public Set<Opportunity> getOpportunities() {
+        return opportunities;
+    }
+
+    public void setOpportunities(Set<Opportunity> opportunities) {
+        this.opportunities = opportunities;
+    }
+
+    public String getQualificationLevel() {
+        return level != null ? level.getDisplayLabel() : null;
     }
 
     @Override

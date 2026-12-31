@@ -1,8 +1,10 @@
 package com.advising.planner.service;
 
 import com.advising.planner.dto.OpportunityDTO;
+import com.advising.planner.model.AcademicProgram;
 import com.advising.planner.model.Opportunity;
 import com.advising.planner.model.Skill;
+import com.advising.planner.repository.AcademicProgramRepository;
 import com.advising.planner.repository.OpportunityRepository;
 import com.advising.planner.repository.SkillRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,12 +26,15 @@ public class OpportunityService {
 
     private final OpportunityRepository opportunityRepository;
     private final SkillRepository skillRepository;
+    private final AcademicProgramRepository academicProgramRepository;
 
     public OpportunityService(
             OpportunityRepository opportunityRepository,
-            SkillRepository skillRepository) {
+            SkillRepository skillRepository,
+            AcademicProgramRepository academicProgramRepository) {
         this.opportunityRepository = opportunityRepository;
         this.skillRepository = skillRepository;
+        this.academicProgramRepository = academicProgramRepository;
     }
 
     @Transactional(readOnly = true)
@@ -76,6 +81,11 @@ public class OpportunityService {
     public void deleteOpportunity(Long id) {
         Opportunity opportunity = opportunityRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Opportunity not found with ID: " + id));
+        List<AcademicProgram> linkedPrograms = academicProgramRepository.findByOpportunities_Id(id);
+        for (AcademicProgram program : linkedPrograms) {
+            program.getOpportunities().remove(opportunity);
+            academicProgramRepository.save(program);
+        }
         opportunity.getRequiredSkills().clear();
         opportunityRepository.delete(opportunity);
     }

@@ -28,6 +28,14 @@ public class StudentRegistrationDto {
 
     private Long academicProgramId;
 
+    private Long programId;
+
+    private String requestedProgramName;
+
+    private String requestedQualificationLevel;
+
+    private String requestedDepartment;
+
     private String program;
 
     @NotNull(message = "Current year is required")
@@ -91,6 +99,42 @@ public class StudentRegistrationDto {
 
     public void setAcademicProgramId(Long academicProgramId) {
         this.academicProgramId = academicProgramId;
+    }
+
+    public Long getProgramId() {
+        return programId;
+    }
+
+    public void setProgramId(Long programId) {
+        this.programId = programId;
+    }
+
+    public Long resolveSelectedProgramId() {
+        return programId != null ? programId : academicProgramId;
+    }
+
+    public String getRequestedProgramName() {
+        return requestedProgramName;
+    }
+
+    public void setRequestedProgramName(String requestedProgramName) {
+        this.requestedProgramName = requestedProgramName;
+    }
+
+    public String getRequestedQualificationLevel() {
+        return requestedQualificationLevel;
+    }
+
+    public void setRequestedQualificationLevel(String requestedQualificationLevel) {
+        this.requestedQualificationLevel = requestedQualificationLevel;
+    }
+
+    public String getRequestedDepartment() {
+        return requestedDepartment;
+    }
+
+    public void setRequestedDepartment(String requestedDepartment) {
+        this.requestedDepartment = requestedDepartment;
     }
 
     public Integer getCurrentYear() {

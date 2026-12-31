@@ -255,7 +255,7 @@
                             </td>
                             <td style="font-weight: 600; white-space: nowrap;" th:text="${stu.registrationNumber != null ? stu.registrationNumber : 'Pending'}">CS-2026-001</td>
                             <td>
-                                <div th:text="${stu.program != null ? stu.program : 'BSc in Computer Science'}">BSc in Computer Science</div>
+                                <div th:text="${stu.program != null ? stu.program : 'Pending Program'}">Pending Program</div>
                                 <div class="section-subtitle" th:if="${stu.academicLevelLabel != null}" th:text="${stu.academicLevelLabel}">UQF Level 8</div>
                             </td>
                             <td th:text="${stu.currentYear != null ? 'Year ' + stu.currentYear : '—'}">Year 2</td>

@@ -54,7 +54,7 @@
                         <div class="welcome-meta">
                             <span>Reg No: <strong th:text="${currentUser?.registrationNumber != null ? currentUser.registrationNumber : 'Pending'}">CS-2026-001</strong></span>
                             <span class="meta-divider">&bull;</span>
-                            <span th:text="${currentUser?.program != null ? currentUser.program : 'BSc Computer Science'}">BSc Computer Science</span>
+                            <span th:text="${currentUser?.program != null ? currentUser.program : (dashboard?.hasPendingProgramRequest ? 'Program Pending Review' : 'No Program Assigned')}">BSc Computer Science</span>
                             <span class="meta-divider">&bull;</span>
                             <span th:text="${'Advisor: ' + (dashboard?.assignedAdvisorName ?: 'Pending Assignment')}">Advisor: Dr. Sarah Jenkins</span>
                         </div>
@@ -67,6 +67,53 @@
                     <span class="badge badge-career"
                           th:text="${dashboard.earnedCredits + ' / ' + dashboard.requiredCredits + ' Credits'}">6 / 360 Credits</span>
                 </div>
+            </section>
+
+            <!-- Academic Program & Request Status Card -->
+            <section id="program" class="card" aria-label="Academic Program and Request Status">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title">Academic Program</h3>
+                        <p class="section-subtitle">View your assigned degree/diploma program or check an unlisted program request</p>
+                    </div>
+                    <span class="badge"
+                          th:classappend="${dashboard?.academicProgramName != null} ? ' badge-approved' : (${latestProgramRequest != null and latestProgramRequest.status.name() == 'PENDING'} ? ' badge-gold' : ' badge-draft')"
+                          th:text="${dashboard?.academicProgramName != null ? (dashboard.academicProgramCode + ' Assigned') : (latestProgramRequest != null ? latestProgramRequest.status.displayLabel : 'Not Assigned')}">Assigned</span>
+                </div>
+
+                <div th:if="${programSuccessMessage}" class="alert alert-success" th:text="${programSuccessMessage}"></div>
+                <div th:if="${programErrorMessage}" class="alert alert-error" th:text="${programErrorMessage}"></div>
+
+                <div th:if="${latestProgramRequest != null and dashboard?.academicProgramName == null}"
+                     th:class="${latestProgramRequest.status.name() == 'PENDING'} ? 'status-banner-pending' : 'alert alert-warning'"
+                     style="margin-bottom: 14px;">
+                    <div>
+                        <div class="feedback-banner-title">
+                            Requested Program: <span th:text="${latestProgramRequest.requestedName}">BSc in Data Science</span>
+                            <span class="badge"
+                                  style="margin-left: 6px;"
+                                  th:classappend="${latestProgramRequest.status.name() == 'PENDING'} ? ' badge-gold' : ' badge-draft'"
+                                  th:text="${latestProgramRequest.status.displayLabel}">Pending Review</span>
+                        </div>
+                        <div class="feedback-banner-text">
+                            Level: <span th:text="${latestProgramRequest.requestedLevel}">Bachelor Degree</span>
+                            <span th:if="${latestProgramRequest.adminNote != null and !latestProgramRequest.adminNote.isEmpty()}">
+                                &bull; Note: <strong th:text="${latestProgramRequest.adminNote}">Admin note</strong>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <form th:action="@{/student/profile/program}" method="post" class="inline-assign-form" style="max-width: 640px;">
+                    <select name="programId" class="form-control" aria-label="Select active academic program" required>
+                        <option value="">-- Select an Active Academic Program --</option>
+                        <option th:each="ap : ${activePrograms}"
+                                th:value="${ap.id}"
+                                th:selected="${currentUser?.academicProgramId != null and currentUser.academicProgramId == ap.id}"
+                                th:text="${ap.code + ' — ' + ap.name + ' (' + ap.qualificationLevel + ')'}">BCS — BSc in Computer Science</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm">Update Program</button>
+                </form>
             </section>
 
             <!-- Profile Picture Upload Card -->

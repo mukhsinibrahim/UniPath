@@ -49,6 +49,25 @@
             <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
             <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
 
+            <!-- Pending Unlisted Program Request Banner -->
+            <section th:if="${dashboard?.academicProgramName == null and dashboard?.hasPendingProgramRequest}"
+                     class="status-banner-pending"
+                     aria-label="Pending Program Request Banner">
+                <div>
+                    <div class="feedback-banner-title">
+                        Program Request Pending Review
+                        <span class="badge badge-pending" style="margin-left: 8px;">Pending Admin</span>
+                    </div>
+                    <div class="feedback-banner-text">
+                        Your program request (&ldquo;<span th:text="${dashboard.pendingProgramRequestName}">Requested Program</span>&rdquo;) is awaiting Admin review &mdash; you can browse All University Courses and careers in the meantime.
+                    </div>
+                </div>
+                <div class="toolbar-actions">
+                    <a th:href="@{/student/planner(scope='all')}" class="btn btn-primary btn-sm">All University Courses</a>
+                    <a th:href="@{/student/profile#program}" class="btn btn-secondary btn-sm">Profile Status</a>
+                </div>
+            </section>
+
             <!-- Prominent Pending Approval Status Banner -->
             <section th:if="${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'}"
                      class="status-banner-pending"

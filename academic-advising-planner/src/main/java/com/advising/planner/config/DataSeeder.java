@@ -510,29 +510,58 @@ public class DataSeeder implements CommandLineRunner {
         CareerPath analyst = careerPathRepository.findByTitleIgnoreCase("Data Analyst").orElse(null);
         CareerPath security = careerPathRepository.findByTitleIgnoreCase("Cybersecurity Specialist").orElse(null);
 
-        upsertProgram("BCS", "BSc in Computer Science", AcademicLevel.BACHELOR_DEGREE, "Computer Science", 360,
+        List<Opportunity> allOpps = opportunityRepository.findAllByOrderByDeadlineAscTitleAsc();
+        Opportunity backendIntern = allOpps.stream()
+                .filter(o -> o.getTitle() != null && o.getTitle().contains("Backend Software"))
+                .findFirst().orElse(null);
+        Opportunity dataIntern = allOpps.stream()
+                .filter(o -> o.getTitle() != null && o.getTitle().contains("Data Analytics"))
+                .findFirst().orElse(null);
+        Opportunity securityResearch = allOpps.stream()
+                .filter(o -> o.getTitle() != null && o.getTitle().contains("Intrusion Detection"))
+                .findFirst().orElse(null);
+
+        upsertProgram("BCS", "BSc in Computer Science", AcademicLevel.BACHELOR_DEGREE, "Computer Science", 6, 360,
+                "Core undergraduate program covering software engineering, databases, algorithms, networking, and AI.",
                 nonNullSet(cs101, cs201, cs205, cs210, cs301, cs315, cs320, cs330, cs340, cs405),
-                nonNullSet(backend, analyst, security));
+                nonNullSet(backend, analyst, security),
+                nonNullSet(backendIntern, dataIntern, securityResearch));
 
-        upsertProgram("ODCS", "Ordinary Diploma in Computer Science (NTA 6)", AcademicLevel.ORDINARY_DIPLOMA, "Computer Science", 240,
+        upsertProgram("ODCS", "Ordinary Diploma in Computer Science (NTA 6)", AcademicLevel.ORDINARY_DIPLOMA, "Computer Science", 4, 240,
+                "Practical NTA Level 6 diploma emphasizing programming foundations, databases, and web/mobile delivery.",
                 nonNullSet(cs101, cs201, cs205, cs301, cs315),
-                nonNullSet(backend, analyst));
+                nonNullSet(backend, analyst),
+                nonNullSet(backendIntern));
 
-        upsertProgram("BIT", "BSc in Information Technology", AcademicLevel.BACHELOR_DEGREE, "Information Technology", 360,
+        upsertProgram("BIT", "BSc in Information Technology", AcademicLevel.BACHELOR_DEGREE, "Information Technology", 6, 360,
+                "Applied computing program combining enterprise IT systems, cloud infrastructure, and cybersecurity.",
                 nonNullSet(cs101, cs205, cs210, cs301, cs315, cs320, cs330),
-                nonNullSet(backend, analyst, security));
+                nonNullSet(backend, analyst, security),
+                nonNullSet(backendIntern, dataIntern));
 
-        upsertProgram("BSE", "BSc in Software Engineering", AcademicLevel.BACHELOR_DEGREE, "Software Engineering", 360,
+        upsertProgram("BSE", "BSc in Software Engineering", AcademicLevel.BACHELOR_DEGREE, "Software Engineering", 6, 360,
+                "Specialized degree focused on software architecture, testing, DevOps, and large-scale engineering.",
                 nonNullSet(cs101, cs201, cs205, cs301, cs315, cs330, cs405),
-                nonNullSet(backend));
+                nonNullSet(backend),
+                nonNullSet(backendIntern));
 
-        upsertProgram("BTE", "BSc in Telecommunications Engineering", AcademicLevel.BACHELOR_DEGREE, "Telecommunications & Networks", 360,
+        upsertProgram("BTE", "BSc in Telecommunications Engineering", AcademicLevel.BACHELOR_DEGREE, "Telecommunications & Networks", 6, 360,
+                "Engineering track spanning network protocols, cloud connectivity, and network security defense.",
                 nonNullSet(cs101, cs201, cs320, cs330),
-                nonNullSet(security));
+                nonNullSet(security),
+                nonNullSet(securityResearch));
 
-        upsertProgram("BAF", "Bachelor of Accounting & Finance", AcademicLevel.BACHELOR_DEGREE, "Accounting & Finance", 360,
+        upsertProgram("BAF", "Bachelor of Accounting & Finance", AcademicLevel.BACHELOR_DEGREE, "Accounting & Finance", 6, 360,
+                "Business and quantitative program integrating accounting principles with data analytics.",
                 nonNullSet(cs101, cs205, cs210),
-                nonNullSet(analyst));
+                nonNullSet(analyst),
+                nonNullSet(dataIntern));
+
+        upsertProgram("BENG-EE", "BEng in Electrical Engineering", AcademicLevel.BACHELOR_DEGREE, "Electrical Engineering", 8, 480,
+                "Four-year engineering degree covering power systems, electronics, control, and computing foundations.",
+                nonNullSet(cs101, cs210),
+                nonNullSet(analyst),
+                nonNullSet());
     }
 
     private void upsertProgram(
@@ -540,12 +569,23 @@ public class DataSeeder implements CommandLineRunner {
             String name,
             AcademicLevel level,
             String department,
+            int durationSemesters,
             int requiredCredits,
+            String description,
             Set<Course> courses,
-            Set<CareerPath> careers) {
+            Set<CareerPath> careers,
+            Set<Opportunity> opportunities) {
         AcademicProgram existing = academicProgramRepository.findByCodeIgnoreCase(code).orElse(null);
         if (existing != null) {
             boolean dirty = false;
+            if (existing.getDurationSemesters() == null || existing.getDurationSemesters() <= 0) {
+                existing.setDurationSemesters(durationSemesters);
+                dirty = true;
+            }
+            if ((existing.getDescription() == null || existing.getDescription().isBlank()) && description != null) {
+                existing.setDescription(description);
+                dirty = true;
+            }
             if (existing.getCourses().isEmpty() && !courses.isEmpty()) {
                 existing.setCourses(courses);
                 dirty = true;
@@ -560,14 +600,22 @@ public class DataSeeder implements CommandLineRunner {
                 existing.setCareerPaths(careers);
                 dirty = true;
             }
+            if (existing.getOpportunities().isEmpty() && !opportunities.isEmpty()) {
+                existing.setOpportunities(opportunities);
+                dirty = true;
+            }
             if (dirty) {
                 academicProgramRepository.save(existing);
             }
             return;
         }
         AcademicProgram program = new AcademicProgram(code, name, level, department, requiredCredits);
+        program.setDurationSemesters(durationSemesters);
+        program.setDescription(description);
+        program.setActive(true);
         program.setCourses(courses);
         program.setCareerPaths(careers);
+        program.setOpportunities(opportunities);
         academicProgramRepository.save(program);
     }
 

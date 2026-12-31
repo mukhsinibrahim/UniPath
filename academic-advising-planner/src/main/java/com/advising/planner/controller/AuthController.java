@@ -3,6 +3,7 @@ package com.advising.planner.controller;
 import com.advising.planner.dto.AdvisorRegistrationDto;
 import com.advising.planner.dto.StudentRegistrationDto;
 import com.advising.planner.model.AcademicLevel;
+import com.advising.planner.model.AcademicProgram;
 import com.advising.planner.repository.AcademicProgramRepository;
 import com.advising.planner.service.UserService;
 import jakarta.validation.Valid;
@@ -91,13 +92,28 @@ public class AuthController {
             bindingResult.rejectValue("email", "email.duplicate", "An account with this email already exists.");
         }
 
-        if (registrationDto.getAcademicProgramId() == null
-                && (registrationDto.getProgram() == null || registrationDto.getProgram().isBlank())) {
-            bindingResult.rejectValue("academicProgramId", "program.required", "Academic program is required.");
+        Long selectedProgramId = registrationDto.resolveSelectedProgramId();
+        String requestedName = registrationDto.getRequestedProgramName() != null
+                ? registrationDto.getRequestedProgramName().trim()
+                : "";
+        boolean hasRequestedName = !requestedName.isEmpty();
+        boolean hasLegacyProgram = registrationDto.getProgram() != null && !registrationDto.getProgram().isBlank();
+
+        if (selectedProgramId == null && !hasRequestedName && !hasLegacyProgram) {
+            bindingResult.rejectValue("programId", "program.required",
+                    "Please select an academic program or submit a request to add yours.");
         }
 
-        if (registrationDto.getAcademicProgramId() != null && registrationDto.getAcademicLevel() == null) {
-            bindingResult.rejectValue("academicLevel", "level.required", "Academic level is required.");
+        if (selectedProgramId == null && hasRequestedName) {
+            if (requestedName.length() < 3 || requestedName.length() > 120) {
+                bindingResult.rejectValue("requestedProgramName", "program.request.length",
+                        "Requested program name must be between 3 and 120 characters.");
+            }
+            if (registrationDto.getRequestedQualificationLevel() == null
+                    || registrationDto.getRequestedQualificationLevel().isBlank()) {
+                bindingResult.rejectValue("requestedQualificationLevel", "program.request.level",
+                        "Please select the qualification level for your requested program.");
+            }
         }
 
         if (registrationDto.getPassword() != null
@@ -107,6 +123,14 @@ public class AuthController {
         }
 
         if (bindingResult.hasErrors()) {
+            boolean fallbackOpen = selectedProgramId == null && (hasRequestedName
+                    || bindingResult.hasFieldErrors("requestedProgramName")
+                    || bindingResult.hasFieldErrors("requestedQualificationLevel"));
+            model.addAttribute("requestFallbackOpen", fallbackOpen);
+            if (selectedProgramId != null) {
+                academicProgramRepository.findById(selectedProgramId).ifPresent(prog ->
+                        model.addAttribute("selectedProgramDisplay", prog.getCode() + " — " + prog.getName()));
+            }
             populateStudentRegisterOptions(model);
             return "register";
         }
@@ -115,6 +139,7 @@ public class AuthController {
             userService.registerStudent(registrationDto);
         } catch (IllegalArgumentException ex) {
             model.addAttribute("registrationError", ex.getMessage());
+            model.addAttribute("requestFallbackOpen", selectedProgramId == null && hasRequestedName);
             populateStudentRegisterOptions(model);
             return "register";
         }
@@ -171,8 +196,13 @@ public class AuthController {
     }
 
     private void populateStudentRegisterOptions(Model model) {
+        List<AcademicProgram> activePrograms = academicProgramRepository.findByActiveTrueOrderByNameAsc();
         model.addAttribute("academicLevels", AcademicLevel.values());
-        model.addAttribute("academicPrograms", academicProgramRepository.findAllByOrderByNameAsc());
+        model.addAttribute("activePrograms", activePrograms);
+        model.addAttribute("academicPrograms", activePrograms);
+        if (!model.containsAttribute("requestFallbackOpen")) {
+            model.addAttribute("requestFallbackOpen", false);
+        }
     }
 
     private void populateAdvisorRegisterOptions(Model model) {

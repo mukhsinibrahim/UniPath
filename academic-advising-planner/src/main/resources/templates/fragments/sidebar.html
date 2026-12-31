@@ -164,6 +164,17 @@
                 </svg>
                 <span>Dashboard</span>
             </a>
+            <a th:href="@{/admin/programs}"
+               class="nav-link"
+               data-tooltip="Academic Programs"
+               aria-label="Academic Programs"
+               th:classappend="${activePage == 'programs'} ? ' active'">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                    <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                </svg>
+                <span>Academic Programs</span>
+            </a>
             <a th:href="@{/admin/courses}"
                class="nav-link"
                data-tooltip="Courses &amp; Skills"

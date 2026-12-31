@@ -46,7 +46,7 @@
                     </h2>
                     <div class="welcome-meta">
                         <span class="meta-pill">Reg No: <strong th:text="${currentUser.registrationNumber != null ? currentUser.registrationNumber : 'Pending'}">CS-2026-001</strong></span>
-                        <span class="meta-pill" th:text="${currentUser.program != null ? currentUser.program : 'BSc in Computer Science'}">BSc in Computer Science</span>
+                        <span class="meta-pill" th:text="${currentUser.program != null ? currentUser.program : (dashboard?.hasPendingProgramRequest ? 'Program Pending Review' : 'No Program Assigned')}">BSc in Computer Science</span>
                         <span class="meta-pill" th:if="${dashboard?.academicLevelLabel != null}" th:text="${dashboard.academicLevelLabel}">Bachelor Degree — UQF Level 8</span>
                         <span class="meta-pill" th:text="${currentUser.currentYear != null ? 'Year ' + currentUser.currentYear : 'Year 1'}">Year 2</span>
                     </div>
@@ -54,6 +54,25 @@
                 <span class="badge"
                       th:classappend="${dashboard?.planStatus?.name() == 'APPROVED'} ? ' badge-approved' : (${dashboard?.planStatus?.name() == 'NEEDS_REVISION'} ? ' badge-error' : (${dashboard?.planStatus?.name() == 'PENDING_APPROVAL'} ? ' badge-gold' : ' badge-draft'))"
                       th:text="${'Plan: ' + (dashboard?.planStatusLabel ?: 'Draft')}">Plan: Draft</span>
+            </section>
+
+            <!-- Pending Unlisted Program Request Banner -->
+            <section th:if="${dashboard?.academicProgramName == null and dashboard?.hasPendingProgramRequest}"
+                     class="status-banner-pending"
+                     aria-label="Pending Program Request Banner">
+                <div>
+                    <div class="feedback-banner-title">
+                        Program Request Pending Review
+                        <span class="badge badge-pending" style="margin-left: 8px;">Pending Admin</span>
+                    </div>
+                    <div class="feedback-banner-text">
+                        Your program request (&ldquo;<span th:text="${dashboard.pendingProgramRequestName}">Requested Program</span>&rdquo;) is awaiting Admin review &mdash; you can browse All University Courses and careers in the meantime.
+                    </div>
+                </div>
+                <div class="toolbar-actions">
+                    <a th:href="@{/student/planner(scope='all')}" class="btn btn-primary btn-sm">Browse All Courses</a>
+                    <a th:href="@{/student/profile#program}" class="btn btn-secondary btn-sm">View Request Status</a>
+                </div>
             </section>
 
             <!-- Workday-Style Awaiting Your Action Banner -->

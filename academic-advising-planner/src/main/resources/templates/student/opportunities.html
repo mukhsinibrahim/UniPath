@@ -104,9 +104,13 @@
                                         <strong th:text="${opp.organization}">NMB Bank Digital Innovation Lab</strong>
                                     </div>
                                 </div>
-                                <span class="badge"
-                                      th:classappend="${opp.type.name() == 'INTERNSHIP'} ? ' badge-approved' : (${opp.type.name() == 'RESEARCH'} ? ' badge-career' : ' badge-role')"
-                                      th:text="${opp.typeLabel}">Internship</span>
+                                <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <span class="badge badge-gold"
+                                          th:if="${opp.programRecommended}">Program Pick</span>
+                                    <span class="badge"
+                                          th:classappend="${opp.type.name() == 'INTERNSHIP'} ? ' badge-approved' : (${opp.type.name() == 'RESEARCH'} ? ' badge-career' : ' badge-role')"
+                                          th:text="${opp.typeLabel}">Internship</span>
+                                </div>
                             </div>
 
                             <div class="opportunity-meta-line" style="margin-top: 10px;">

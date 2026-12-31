@@ -74,7 +74,7 @@
                                 </div>
                             </td>
                             <td>
-                                <div th:text="${stu.program != null ? stu.program : 'BSc Computer Science'}">BSc Computer Science</div>
+                                <div th:text="${stu.program != null ? stu.program : 'Program Pending Review'}">BSc Computer Science</div>
                                 <div class="section-subtitle" th:text="${stu.currentYear != null ? 'Year ' + stu.currentYear : 'Year 1'}">Year 2</div>
                             </td>
                             <td>
@@ -133,7 +133,7 @@
                     (<span th:text="${stu.registrationNumber}">CS-2026-001</span>)
                 </h3>
                 <div class="section-subtitle">
-                    <span th:text="${stu.program}">BSc in Computer Science</span> &bull;
+                    <span th:text="${stu.program != null ? stu.program : 'Program Pending Review'}">BSc in Computer Science</span> &bull;
                     Target Career: <strong th:text="${stu.targetCareerTitle}">Backend Software Engineer</strong>
                 </div>
             </div>

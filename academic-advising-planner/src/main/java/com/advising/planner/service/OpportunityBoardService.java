@@ -1,6 +1,7 @@
 package com.advising.planner.service;
 
 import com.advising.planner.dto.OpportunityCardDTO;
+import com.advising.planner.model.AcademicProgram;
 import com.advising.planner.model.Opportunity;
 import com.advising.planner.model.OpportunityType;
 import com.advising.planner.model.PlanCourseStatus;
@@ -49,6 +50,13 @@ public class OpportunityBoardService {
 
         User student = degreeAuditService.resolveCurrentStudent();
         Set<Long> studentSkillIds = getStudentAcquiredAndInProgressSkillIds(student);
+        AcademicProgram program = student.getAcademicProgram();
+        Set<Long> programOpportunityIds = (program != null && program.getOpportunities() != null)
+                ? program.getOpportunities().stream()
+                        .map(Opportunity::getId)
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toSet())
+                : Set.of();
 
         List<Opportunity> opportunities = opportunityRepository.findAll(
                 OpportunitySpecification.withFilters(keyword, type, location, matchedSkillsOnly, studentSkillIds),
@@ -56,8 +64,9 @@ public class OpportunityBoardService {
         );
 
         return opportunities.stream()
-                .map(opp -> toCardDto(opp, studentSkillIds))
-                .sorted(Comparator.comparingInt(OpportunityCardDTO::getSkillMatchPercent).reversed()
+                .map(opp -> toCardDto(opp, studentSkillIds, programOpportunityIds))
+                .sorted(Comparator.comparing(OpportunityCardDTO::isProgramRecommended).reversed()
+                        .thenComparingInt(OpportunityCardDTO::getSkillMatchPercent).reversed()
                         .thenComparing(OpportunityCardDTO::getDeadline, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(OpportunityCardDTO::getTitle))
                 .toList();
@@ -66,6 +75,7 @@ public class OpportunityBoardService {
     private Set<Long> getStudentAcquiredAndInProgressSkillIds(User student) {
         List<StudentCoursePlan> plans = studentCoursePlanRepository.findByStudentOrderBySemesterNumberAsc(student);
         return plans.stream()
+                .filter(p -> p.getCourse() != null)
                 .filter(p -> p.getStatus() == PlanCourseStatus.IN_PROGRESS
                         || (p.getStatus() == PlanCourseStatus.COMPLETED && !"F".equalsIgnoreCase(p.getGrade())))
                 .flatMap(p -> p.getCourse().getSkills().stream())
@@ -73,7 +83,10 @@ public class OpportunityBoardService {
                 .collect(Collectors.toSet());
     }
 
-    private OpportunityCardDTO toCardDto(Opportunity opp, Set<Long> studentSkillIds) {
+    private OpportunityCardDTO toCardDto(
+            Opportunity opp,
+            Set<Long> studentSkillIds,
+            Set<Long> programOpportunityIds) {
         List<Skill> required = opp.getRequiredSkills().stream()
                 .sorted(Comparator.comparing(Skill::getName))
                 .toList();
@@ -106,6 +119,7 @@ public class OpportunityBoardService {
         dto.setMatchedSkills(matchedNames);
         dto.setMissingSkills(missingNames);
         dto.setSkillMatchPercent(matchPercent);
+        dto.setProgramRecommended(opp.getId() != null && programOpportunityIds.contains(opp.getId()));
         return dto;
     }
 

@@ -39,6 +39,8 @@ public class AdminController {
         model.addAttribute("totalCourses", stats.getTotalCourses());
         model.addAttribute("activeCareerPaths", stats.getActiveCareerPaths());
         model.addAttribute("totalUsers", stats.getTotalUsers());
+        model.addAttribute("activeProgramsCount", stats.getActivePrograms());
+        model.addAttribute("pendingProgramRequestsCount", stats.getPendingProgramRequests());
         model.addAttribute("users", users);
         model.addAttribute("pageTitle", "System Administration");
         model.addAttribute("activePage", "dashboard");
